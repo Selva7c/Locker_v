@@ -1,0 +1,6 @@
+{
+  "name": "ShotScript Studio",
+  "description": "Shot-by-shot AI video reconstruction inspector, continuity bible editor, and downloadable JSON prompt exporter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
