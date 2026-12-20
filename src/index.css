@@ -49,3 +49,206 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* ==================== CINEMA STUDIO VISUAL POLISH ==================== */
+.studio-card {
+  background: linear-gradient(180deg, rgba(19, 28, 46, 0.94) 0%, rgba(12, 18, 32, 0.98) 100%);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.studio-input {
+  background-color: #090e1a;
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  color: #f1f5f9;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.studio-input:hover {
+  border-color: rgba(100, 116, 139, 0.9);
+}
+
+.studio-input:focus {
+  outline: none;
+  border-color: rgba(245, 158, 11, 0.85);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+  background-color: #0b1222;
+}
+
+/* ==================== ANIMATED CAMERA & ACTION DEMOS ==================== */
+@keyframes camPushIn {
+  0%, 100% { transform: scale(1.12); opacity: 0.78; }
+  50% { transform: scale(0.76); opacity: 1; }
+}
+
+@keyframes camTrack {
+  0%, 100% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+}
+
+@keyframes camTilt {
+  0%, 100% { transform: translateY(5px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes camWhip {
+  0%, 20% { transform: translateX(-9px) skewX(0deg); }
+  45% { transform: translateX(9px) skewX(-10deg); }
+  60%, 100% { transform: translateX(9px) skewX(0deg); }
+}
+
+@keyframes camCrane {
+  0%, 100% { transform: translateY(6px) scale(0.95); }
+  50% { transform: translateY(-6px) scale(1.08); }
+}
+
+@keyframes camOrbit {
+  0% { transform: rotate(0deg) translateX(4px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(4px) rotate(-360deg); }
+}
+
+@keyframes camHandheld {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  25% { transform: translate(1.8px, -1.2px) rotate(0.9deg); }
+  50% { transform: translate(-1.5px, 1.4px) rotate(-0.8deg); }
+  75% { transform: translate(1.2px, 1px) rotate(0.5deg); }
+}
+
+@keyframes actParticle {
+  0% { transform: translateY(5px) scale(0.7); opacity: 0.1; }
+  45% { opacity: 1; }
+  100% { transform: translateY(-13px) translateX(4px) scale(1.15); opacity: 0; }
+}
+
+@keyframes actSpark {
+  0%, 100% { transform: scale(0.62) rotate(0deg); opacity: 0.55; }
+  50% { transform: scale(1.06) rotate(22deg); opacity: 1; }
+}
+
+@keyframes actLiquid {
+  0% { stroke-dashoffset: 20; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes actSprint {
+  0%, 100% { transform: translateX(-4px); }
+  50% { transform: translateX(5px); }
+}
+
+@keyframes actSquash {
+  0%, 100% { transform: scaleX(1.14) scaleY(0.84); }
+  50% { transform: scaleX(0.88) scaleY(1.14); }
+}
+
+@keyframes actReveal {
+  0%, 100% { transform: scale(0.86); opacity: 0.7; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.anim-cam-static { opacity: 0.95; }
+.anim-cam-push { animation: camPushIn 2.4s ease-in-out infinite; }
+.anim-cam-track { animation: camTrack 2.2s ease-in-out infinite; }
+.anim-cam-tilt { animation: camTilt 2.2s ease-in-out infinite; }
+.anim-cam-whip { animation: camWhip 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.anim-cam-crane { animation: camCrane 2.6s ease-in-out infinite; }
+.anim-cam-orbit { animation: camOrbit 3.4s linear infinite; }
+.anim-cam-handheld { animation: camHandheld 1.5s ease-in-out infinite; }
+
+.anim-act-particle-1 { animation: actParticle 1.9s ease-out infinite; }
+.anim-act-particle-2 { animation: actParticle 1.9s ease-out 0.45s infinite; }
+.anim-act-particle-3 { animation: actParticle 1.9s ease-out 0.95s infinite; }
+.anim-act-spark { animation: actSpark 1.4s ease-in-out infinite; }
+.anim-act-liquid { animation: actLiquid 1s linear infinite; }
+.anim-act-sprint { animation: actSprint 0.7s ease-in-out infinite; }
+.anim-act-squash { animation: actSquash 1.2s ease-in-out infinite; }
+.anim-act-reveal { animation: actReveal 2.2s ease-in-out infinite; }
+
+@keyframes eqBar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+.anim-eq-1 { animation: eqBar 0.55s ease-in-out infinite; transform-origin: bottom; }
+.anim-eq-2 { animation: eqBar 0.45s ease-in-out 0.15s infinite; transform-origin: bottom; }
+.anim-eq-3 { animation: eqBar 0.6s ease-in-out 0.3s infinite; transform-origin: bottom; }
+.anim-eq-4 { animation: eqBar 0.5s ease-in-out 0.1s infinite; transform-origin: bottom; }
+
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #273449 transparent;
+}
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #273449;
+  border-radius: 9999px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-cam-push,
+  .anim-cam-track,
+  .anim-cam-tilt,
+  .anim-cam-whip,
+  .anim-cam-crane,
+  .anim-cam-orbit,
+  .anim-cam-handheld,
+  .anim-act-particle-1,
+  .anim-act-particle-2,
+  .anim-act-particle-3,
+  .anim-act-spark,
+  .anim-act-liquid,
+  .anim-act-sprint,
+  .anim-act-squash,
+  .anim-act-reveal,
+  .anim-eq-1,
+  .anim-eq-2,
+  .anim-eq-3,
+  .anim-eq-4 {
+    animation: none !important;
+  }
+}
+
+/* ==================== PRINTABLE STORYBOARD PDF SHEET ==================== */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-storyboard-sheet {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+  }
+
+  .print-shot-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
+

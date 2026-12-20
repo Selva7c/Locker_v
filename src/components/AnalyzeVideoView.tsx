@@ -1,217 +1,340 @@
-import { useState, type FormEvent } from 'react';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
-import type { ShotPackage } from '../types/shotPackage';
+import { useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Film,
+  Link2,
+  Loader2,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import type { RepoFolder, ShotPackage } from '../types/shotPackage';
 import { validateYoutubeUrl } from '../utils/shotLogic';
 
 interface AnalyzeVideoViewProps {
+  folders: RepoFolder[];
   onPackageCreated: (pkg: ShotPackage) => void;
 }
 
-const SYNTAX_OPTIONS = [
-  'General / Seedance 2.0 compatible',
-  'Veo / Gemini Omni',
-  'Kling 1.6 / 2.0',
-  'Runway Gen-3 / Gen-4',
-];
+type InputTab = 'youtube' | 'local_file';
 
-const MODE_OPTIONS = [
-  'image-to-video (first-frame anchored) & text-to-video',
-  'image-to-video (first-frame anchored)',
-  'text-to-video',
-  'motion-control',
-];
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
-export function AnalyzeVideoView({ onPackageCreated }: AnalyzeVideoViewProps) {
-  const [url, setUrl] = useState('');
-  const [targetSyntax, setTargetSyntax] = useState(SYNTAX_OPTIONS[0]);
-  const [mode, setMode] = useState(MODE_OPTIONS[0]);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Could not read video file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function AnalyzeVideoView({
+  folders,
+  onPackageCreated,
+}: AnalyzeVideoViewProps) {
+  const [tab, setTab] = useState<InputTab>('youtube');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [folderId, setFolderId] = useState('');
+  const [targetSyntax, setTargetSyntax] = useState('Google Flow Omni multimodal prompt');
+  const [mode, setMode] = useState('image-to-video (first-frame anchored) & text-to-video');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setApiError(null);
-
-    const check = validateYoutubeUrl(url);
-    if (!check.valid || !check.normalizedUrl) {
-      setValidationError(check.error ?? 'Enter a valid YouTube link.');
+  const handleAnalyzeYoutube = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const check = validateYoutubeUrl(youtubeUrl);
+    if (!check.valid) {
+      setError(check.error ?? 'Enter a valid YouTube URL.');
       return;
     }
 
-    setValidationError(null);
     setLoading(true);
-
     try {
-      const response = await fetch('/api/analyze-video', {
+      const res = await fetch('/api/analyze-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           youtubeUrl: check.normalizedUrl,
+          folderId,
           targetSyntax,
           mode,
         }),
       });
-
-      const data = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(
-          data?.error ||
-            `Video analysis failed with status ${response.status}. Please try again.`,
-        );
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Video analysis failed.');
       }
-
-      if (!data?.package) {
-        throw new Error('Server returned an incomplete reconstruction package.');
-      }
-
       onPackageCreated(data.package as ShotPackage);
-      setUrl('');
     } catch (err) {
-      setApiError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to analyze that video right now. Please try again.',
-      );
+      setError(err instanceof Error ? err.message : 'Failed to analyze YouTube video.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAnalyzeLocalFile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!selectedFile) {
+      setError('Choose an MP4, MOV, or WebM clip first.');
+      return;
+    }
+    if (selectedFile.size > MAX_UPLOAD_BYTES) {
+      setError('Keep local clips under 20 MB for direct upload.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const dataBase64 = await readFileAsBase64(selectedFile);
+      const res = await fetch('/api/analyze-video-file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dataBase64,
+          mimeType: selectedFile.type || 'video/mp4',
+          fileName: selectedFile.name,
+          folderId,
+          targetSyntax,
+          mode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Local clip analysis failed.');
+      }
+      onPackageCreated(data.package as ShotPackage);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to analyze uploaded video.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6">
-      <div className="max-w-2xl space-y-6">
-        <div className="pb-4 border-b border-slate-800/90">
-          <h1 className="text-lg font-semibold text-slate-50 tracking-normal">
-            Analyze Another YouTube Video
+    <div className="h-full overflow-y-auto px-5 sm:px-8 py-6">
+      <div className="max-w-3xl mx-auto space-y-6 pb-10">
+        <div className="border-b border-slate-800/90 pb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-400">
+            Reverse-Prompt Video Engine
+          </p>
+          <h1 className="mt-1 text-xl font-semibold text-slate-100 tracking-normal">
+            Analyze a New Video
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Paste a public YouTube link to generate a new shot-by-shot Style &amp; Continuity Bible and downloadable JSON prompt package.
+          <p className="mt-1.5 text-sm text-slate-400 leading-relaxed">
+            Paste any public YouTube link or upload a local MP4/MOV/WebM clip (up to 20 MB). The
+            studio breaks down every cut, camera move, lighting rig, and Style Guide lock into a
+            reusable package saved straight to your repository.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
-          <div>
-            <label
-              htmlFor="youtube-url-input"
-              className="block text-xs font-semibold text-slate-200 mb-1.5"
-            >
-              YouTube Video URL
-            </label>
-            <input
-              id="youtube-url-input"
-              type="url"
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                if (validationError) setValidationError(null);
-              }}
-              placeholder="https://www.youtube.com/watch?v=..."
-              disabled={loading}
-              aria-invalid={validationError ? 'true' : undefined}
-              className="w-full h-10 rounded-md bg-[#111827] border border-slate-700/80 px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 disabled:opacity-60"
-            />
-            {validationError && (
-              <p
-                role="alert"
-                className="mt-2 flex items-center gap-1.5 text-xs text-red-400"
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{validationError}</span>
-              </p>
-            )}
-          </div>
+        {/* Source Tabs */}
+        <div className="flex items-center gap-1 border-b border-slate-800/90">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('youtube');
+              setError(null);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
+              tab === 'youtube'
+                ? 'border-amber-400 text-amber-300'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>YouTube URL</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('local_file');
+              setError(null);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
+              tab === 'local_file'
+                ? 'border-amber-400 text-amber-300'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Upload Local Clip (MP4 / MOV / WebM)</span>
+          </button>
+        </div>
 
+        <form
+          onSubmit={tab === 'youtube' ? handleAnalyzeYoutube : handleAnalyzeLocalFile}
+          className="rounded-lg bg-[#111827] border border-slate-800/90 p-6 space-y-5"
+        >
+          {tab === 'youtube' ? (
+            <div>
+              <label
+                htmlFor="analyze-yt-url"
+                className="block text-xs font-medium text-slate-200 mb-1.5"
+              >
+                Public YouTube Video URL
+              </label>
+              <input
+                id="analyze-yt-url"
+                type="url"
+                value={youtubeUrl}
+                onChange={(e) => setYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500/70"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                Local Video Clip (MP4, MOV, or WebM · max 20 MB)
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm"
+                onChange={(e) => {
+                  setError(null);
+                  setSelectedFile(e.target.files?.[0] ?? null);
+                }}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full rounded-md border border-dashed border-slate-700 hover:border-amber-500/60 bg-[#0B1120] px-4 py-7 text-center space-y-1.5 transition-colors"
+              >
+                <Film className="h-5 w-5 text-amber-400 mx-auto" aria-hidden="true" />
+                <p className="text-xs font-medium text-slate-200">
+                  {selectedFile
+                    ? `${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB)`
+                    : 'Click to select a local video clip'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Clip is analyzed directly by the backend engine; only structured shot JSON is saved
+                  to your cloud repo.
+                </p>
+              </button>
+            </div>
+          )}
+
+          {/* Repository & Prompt Settings */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
-                htmlFor="target-syntax-select"
-                className="block text-xs font-semibold text-slate-200 mb-1.5"
+                htmlFor="analyze-folder"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                Save to Repository Folder
+              </label>
+              <select
+                id="analyze-folder"
+                value={folderId}
+                onChange={(e) => setFolderId(e.target.value)}
+                className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/70"
+              >
+                <option value="">Root / Uncategorized</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="analyze-syntax"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
               >
                 Target Generator Syntax
               </label>
               <select
-                id="target-syntax-select"
+                id="analyze-syntax"
                 value={targetSyntax}
                 onChange={(e) => setTargetSyntax(e.target.value)}
-                disabled={loading}
-                className="w-full h-10 rounded-md bg-[#111827] border border-slate-700/80 px-3 text-sm text-slate-100 focus:outline-none focus:border-amber-400 disabled:opacity-60"
+                className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/70"
               >
-                {SYNTAX_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="generation-mode-select"
-                className="block text-xs font-semibold text-slate-200 mb-1.5"
-              >
-                Generation Mode
-              </label>
-              <select
-                id="generation-mode-select"
-                value={mode}
-                onChange={(e) => setMode(e.target.value)}
-                disabled={loading}
-                className="w-full h-10 rounded-md bg-[#111827] border border-slate-700/80 px-3 text-sm text-slate-100 focus:outline-none focus:border-amber-400 disabled:opacity-60"
-              >
-                {MODE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
+                <option value="Google Flow Omni multimodal prompt">
+                  Google Flow Omni (Recommended)
+                </option>
+                <option value="Seedance 2.5 shot-anchored prompt">
+                  Seedance 2.5
+                </option>
+                <option value="Muse 2 atmospheric cinema prompt">
+                  Muse 2
+                </option>
+                <option value="Happywon structured director prompt">
+                  Happywon
+                </option>
+                <option value="Maggi physics & continuity prompt">
+                  Maggi
+                </option>
+                <option value="Google Veo 3 narrative cinema prompt">
+                  Google Veo 3
+                </option>
+                <option value="Kling motion-anchored prompt">Kling</option>
+                <option value="Runway Gen-4 camera-first prompt">
+                  Runway Gen-4
+                </option>
               </select>
             </div>
           </div>
 
-          {apiError && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-md bg-red-950/40 border border-red-800/70 text-xs text-red-300 flex items-start gap-2.5"
+          <div>
+            <label
+              htmlFor="analyze-mode"
+              className="block text-xs font-medium text-slate-300 mb-1.5"
             >
-              <AlertCircle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{apiError}</span>
+              Generation Workflow Mode
+            </label>
+            <input
+              id="analyze-mode"
+              type="text"
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+              className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/70"
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-md bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex items-center justify-between pt-2">
+            <p className="text-[11px] text-slate-500">
+              Longer videos may take 20–45 seconds to analyze every cut.
+            </p>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap"
             >
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Analyzing video cuts...</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Analyzing Video...</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Generate Shot JSON</span>
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {tab === 'youtube' ? 'Analyze YouTube Video' : 'Analyze Uploaded Clip'}
+                  </span>
                 </>
               )}
             </button>
-            <span className="text-xs text-slate-500">
-              Long videos can take 30–90 seconds to inspect end-to-end.
-            </span>
           </div>
         </form>
-
-        {loading && (
-          <div className="pt-4 border-t border-slate-800/80 space-y-2.5" aria-busy="true">
-            <p className="text-xs font-medium text-slate-400">
-              Extracting Style &amp; Continuity Bible and splitting cuts...
-            </p>
-            <div className="h-10 rounded-md bg-[#111827] border border-slate-800 animate-pulse" />
-            <div className="h-10 rounded-md bg-[#111827] border border-slate-800 animate-pulse" />
-            <div className="h-10 rounded-md bg-[#111827] border border-slate-800 animate-pulse" />
-          </div>
-        )}
       </div>
     </div>
   );

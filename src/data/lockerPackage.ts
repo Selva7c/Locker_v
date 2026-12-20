@@ -2,6 +2,7 @@ import type { ShotPackage } from '../types/shotPackage';
 
 export const LOCKER_SHOT_PACKAGE: ShotPackage = {
   id: 'locker-0KWsw5KDNuk',
+  folder_id: '',
   title: 'Locker — Short AI Film (Higgsfield Talent Contest)',
   source_url: 'https://www.youtube.com/watch?v=0KWsw5KDNuk',
   aspect_ratio: '16:9',
@@ -10,7 +11,15 @@ export const LOCKER_SHOT_PACKAGE: ShotPackage = {
   target_generator_syntax: 'General / Seedance 2.0 compatible',
   mode: 'image-to-video (first-frame anchored) & text-to-video',
   created_at: '2026-12-19T00:00:00Z',
-  style_and_continuity_bible: {
+  project_metadata: {
+    resolution: '1920x1080',
+    frame_rate: 24,
+    video_format: 'mp4',
+    audio_available: true,
+    audio_sample_rate: 48000,
+    audio_channels: 'Stereo',
+  },
+  style_guide: {
     visual_medium_and_render_look:
       'Stylized 3D CGI animation with tactile miniature/clay-like material shading—soft subsurface skin shaders, exaggerated expressive facial rigs, subtle specular micro-scratches on painted steel and plastic props, and crisp volumetric bloom on magical sparkle/dissolve VFX.',
     color_palette_and_contrast:
@@ -49,28 +58,101 @@ export const LOCKER_SHOT_PACKAGE: ShotPackage = {
         name: 'Joon (Protagonist)',
         description:
           'Early-20s lanky East Asian male cook/waiter, messy black hair, oversized gold-rimmed glasses repaired with yellow tape on the upper-left frame. Base wardrobe: white waiter/chef shirt over maroon apron. Alternates: grey zip hoodie (bus), white tuxedo (dinner date), black designer puffer jacket (winter climax).',
+        voice_profile: 'Young adult male (22), expressive energetic tenor, quick comedic breathiness',
       },
       {
         id: 'char-guard',
         name: 'Old Guard (Night Watchman)',
         description:
           'Elderly East Asian male, weary dark-circled eyes, white mustache, dark peaked security cap, olive utility jacket, classic green metal thermos, chipped white mug, and heavy metal flashlight.',
+        voice_profile: 'Elderly gravelly baritone (68), slow unhurried deadpan, warm tired undertone',
       },
       {
         id: 'char-clones',
         name: 'Joon Clones',
         description:
           'Exact facial and build replicas of Joon distinguished by wardrobe (mustard-gold tracksuit, red/white tuxedo, multi-job uniforms) that dissolve into shimmering golden dust after 9 hours.',
+        voice_profile: 'Same youthful voice as Joon with cockier, slightly louder swagger',
       },
       {
         id: 'char-women',
         name: 'Supporting Female Cast',
         description:
           '(a) Friendly pastel diner cashier; (b) Fierce black-haired goth girl in green leather jacket; (c) Sweet curly-haired brunette in pink knit sweater; (d) Final-scene female worker with wooden chopsticks pinned in her hair bun carrying a white quilted designer handbag.',
+        voice_profile: 'Warm friendly mezzo (cashier) to poised, determined whisper (final worker)',
       },
     ],
     audio_score_sfx_baseline:
       'Playful heist-jazz brass and upright-bass groove for escalation montages; quiet ambient hum and dripping pipes in basement scenes; high-pitched crystalline chime + low whoosh on locker wishes; crackling fizz on 9-hour dissolves; punchy foley (ceramic clatter, locker slams, screeching tires, sirens) and crisp character dialogue.',
+    audio_technicals: {
+      music_genre: 'Playful Heist-Jazz Brass + Minimal Solo Piano',
+      music_mood: 'Mischievous comedic escalation shifting into bittersweet melancholy',
+      tempo_bpm: 118,
+      instruments: [
+        'Muted Trumpet & Trombone',
+        'Plucked Upright Double Bass',
+        'Brushed Jazz Snare',
+        'Warm Felt Piano',
+        'Orchestral Strings',
+      ],
+      ambience_bed:
+        '60Hz overhead fluorescent hum & dripping pipes (basement); warm muffled diner chatter (diner); cold wet brick alley HVAC drone (night exterior).',
+      foley_signature: [
+        'Ceramic dish stack clatter & steaming coffee pour',
+        'Metallic locker latch click & heavy door slam',
+        'High-pitched crystalline chime + deep sub whoosh (wish trigger)',
+        'Crackling ember fizz into golden sand shimmer (9-hour dissolve)',
+        'Screeching sports-car tires, smartphone shutter clicks & sirens',
+      ],
+      mix_levels: {
+        dialogue_db: '0 dB (Lead Clarity)',
+        sfx_db: '-6 dB (Punchy Foley)',
+        music_db: '-14 dB (Under Dialogue)',
+        ambience_db: '-22 dB (Room Bed)',
+      },
+      voice_profiles: [
+        {
+          character_name: 'Joon (Protagonist)',
+          voice_type: 'Young East Asian male (early 20s), bright expressive tenor',
+          delivery: 'Excitable, slightly breathy on sighs, quick comedic inflection',
+          pitch: 'Medium-High',
+          pace: 'Brisk (1.08x)',
+          elevenlabs_prompt:
+            'Young male early-20s animated lead voice, earnest and slightly frazzled, close-mic clarity. ElevenLabs: Stability 42%, Similarity 80%, Style 38%.',
+          sample_line: 'Wish I had new ones... Wait—I want fifty thousand dollars. Small bills!',
+        },
+        {
+          character_name: 'Old Guard (Night Watchman)',
+          voice_type: 'Elderly male (late 60s), gravelly weathered baritone',
+          delivery: 'Slow deadpan pauses, gentle world-weary warmth in climax',
+          pitch: 'Low',
+          pace: 'Slow (0.82x)',
+          elevenlabs_prompt:
+            'Elderly night watchman, raspy calm baritone, unhurried dry delivery, studio warmth. ElevenLabs: Stability 62%, Similarity 82%, Style 22%.',
+          sample_line: 'Nobody was here. Didn’t see a thing. Every nine hours... forever. Shift is over.',
+        },
+        {
+          character_name: 'Joon Clones',
+          voice_type: 'Young male identical timbre to Joon, bolder swagger',
+          delivery: 'Confident, playful, slightly theatrical',
+          pitch: 'Medium',
+          pace: 'Fast (1.12x)',
+          elevenlabs_prompt:
+            'Same vocal print as Joon with confident playful edge and upbeat energy. ElevenLabs: Stability 45%, Similarity 85%, Style 40%.',
+          sample_line: 'You talkin’ to me? Clock is ticking—let’s double the shift!',
+        },
+        {
+          character_name: 'Supporting Female Cast',
+          voice_type: 'Young female (mid-20s), warm mezzo switching to sharp ambition',
+          delivery: 'Friendly bright smile in diner; hushed fierce whisper in final scene',
+          pitch: 'Medium',
+          pace: 'Controlled (0.95x)',
+          elevenlabs_prompt:
+            'Young female clear conversational voice, crisp articulation, smooth shift from warm to fiercely whispered. ElevenLabs: Stability 50%, Similarity 78%, Style 35%.',
+          sample_line: 'Someone left a bag in my locker... I want... Everything.',
+        },
+      ],
+    },
   },
   shots: [
     {
@@ -92,6 +174,40 @@ export const LOCKER_SHOT_PACKAGE: ShotPackage = {
       keyframe_note: 'First-frame anchor required + Joon character reference sheet.',
       high_risk_continuity: false,
       uncertain_flags: [],
+      attributes: {
+        scene_id: 'SC_001',
+        scene_title: 'Retro Diner Rush',
+        location_type: 'Interior',
+        time_of_day: 'Night',
+        scene_mood: 'Harried comedic energy',
+        evidence_classification: 'observed',
+        observation_confidence: 0.96,
+        subjects: [
+          {
+            name: 'Joon',
+            screen_position: 'Center',
+            expression: 'Strained wide-eyed focus',
+            emotion: 'Exhausted stress',
+            movement: 'Lurching through swinging doorway',
+            wardrobe: 'White waiter shirt, maroon apron, taped glasses',
+          },
+        ],
+        camera: {
+          shot_type: 'MCU',
+          camera_angle: 'Eye-Level',
+          focal_length_mm: 35,
+          depth_of_field: 'Shallow (f/2.8)',
+          movement_type: 'Static with brief handheld jolt',
+        },
+        lighting: {
+          lighting_type: 'Practical Overhead',
+          key_source: 'Warm diner interior pendants',
+          colour_temperature_k: 3000,
+          contrast: 'Medium',
+        },
+        props: ['Tower of dirty ceramic plates', 'Swinging kitchen door'],
+        sound_effects: ['Clattering ceramic dish stack', 'Swinging door thump'],
+      },
     },
     {
       shot_number: 2,
@@ -187,6 +303,50 @@ export const LOCKER_SHOT_PACKAGE: ShotPackage = {
       keyframe_note: 'First-frame lock for locker room set + Joon expression.',
       high_risk_continuity: false,
       uncertain_flags: [],
+      attributes: {
+        scene_id: 'SC_002',
+        scene_title: 'Basement Locker Discovery',
+        location_type: 'Interior',
+        time_of_day: 'Night (23:04)',
+        scene_mood: 'Lonely weary quiet',
+        evidence_classification: 'observed',
+        observation_confidence: 0.97,
+        subjects: [
+          {
+            name: 'Joon',
+            screen_position: 'Center-bottom on wooden bench',
+            expression: 'Slumped exhausted sigh',
+            emotion: 'Defeated frustration',
+            wardrobe: 'White shirt, maroon apron, taped gold glasses',
+          },
+        ],
+        camera: {
+          shot_type: 'WS',
+          camera_angle: 'Eye-Level',
+          focal_length_mm: 35,
+          depth_of_field: 'Medium',
+          movement_type: 'Slow steady dolly push-in',
+        },
+        lighting: {
+          lighting_type: 'Industrial Overhead Fluorescent',
+          key_source: 'Flickering ceiling tube lights',
+          colour_temperature_k: 4800,
+          contrast: 'Medium-High',
+          lighting_mood: 'Damp cool teal institutional',
+        },
+        props: ['Snapped wired earphones', 'Turquoise metal lockers #11-#15', 'Wooden bench'],
+        dialogue: [
+          {
+            speaker: 'Joon',
+            text: 'Wish I had new ones.',
+            language: 'en',
+            delivery: 'Weary hushed sigh',
+            emotion: 'Defeated',
+            lip_sync_required: true,
+          },
+        ],
+        ambient_sound: 'Quiet 60Hz fluorescent hum and sparse dripping pipes',
+      },
     },
     {
       shot_number: 7,
@@ -1113,6 +1273,64 @@ export const LOCKER_SHOT_PACKAGE: ShotPackage = {
         'First-frame lock (guard + 09:00:00 clock) and last-frame lock (empty chair/jacket).',
       high_risk_continuity: true,
       uncertain_flags: [],
+      attributes: {
+        scene_id: 'SC_014',
+        scene_title: '09:00:00 Shift Over Climax',
+        location_type: 'Interior',
+        time_of_day: 'Night (09:00:00)',
+        scene_mood: 'Bittersweet serene closure',
+        evidence_classification: 'observed',
+        observation_confidence: 0.98,
+        subjects: [
+          {
+            name: 'Old Guard',
+            screen_position: 'Center-right at security desk',
+            expression: 'Peaceful serene smile',
+            emotion: 'Acceptance & relief',
+            movement: 'Dissolving smoothly into golden dust particles',
+            wardrobe: 'Dark peaked cap, olive utility jacket',
+          },
+        ],
+        camera: {
+          shot_type: 'CU-to-MS',
+          camera_angle: 'Eye-Level',
+          focal_length_mm: 50,
+          depth_of_field: 'Shallow',
+          movement_type: 'Static tripod lock-off',
+        },
+        lighting: {
+          lighting_type: 'Warm Practical Key + Magical Particle Glow',
+          key_source: 'Green desk lamp (2700K) + golden dust emission',
+          colour_temperature_k: 2700,
+          contrast: 'High warm-vs-cool night contrast',
+        },
+        props: ['Retro white digital desk clock', 'Olive utility jacket', 'Peaked security cap'],
+        detected_text: [{ text: '09:00:00', position: 'Desk clock LCD foreground' }],
+        dialogue: [
+          {
+            speaker: 'Old Guard',
+            text: 'Shift is over.',
+            language: 'en',
+            delivery: 'Gentle peaceful whisper',
+            emotion: 'Serene closure',
+            lip_sync_required: true,
+          },
+        ],
+        sound_effects: ['Digital clock soft click', 'Shimmering golden dissolve fizz', 'Gentle wind chimes'],
+        background_music: {
+          description: 'Tender emotional orchestral string swell',
+          genre: 'Cinematic Orchestral',
+          mood: 'Poignant peaceful farewell',
+          volume: 'Swelling gently under whisper',
+        },
+        continuity: {
+          character_identity_lock: true,
+          prop_continuity_lock: true,
+          location_lock: true,
+          lighting_match_required: true,
+          notes: ['Clock model must match Shot 13', 'End frame must hold empty slumped jacket cleanly'],
+        },
+      },
     },
     {
       shot_number: 54,

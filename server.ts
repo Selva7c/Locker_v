@@ -3,14 +3,18 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import { validateYoutubeUrl } from './src/utils/shotLogic';
-import type { ShotPackage } from './src/types/shotPackage';
+import { validateYoutubeUrl } from './src/utils/shotLogic.ts';
+import type { ShotPackage } from './src/types/shotPackage.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
+/**
+ * Structured output schema matching ShotScript Studio AND sparse video_attributes.json
+ * (21-section cinematic reverse-engineering attributes; optional per-shot fields omitted when not relevant).
+ */
 const SHOT_PACKAGE_JSON_SCHEMA = {
   type: 'object',
   properties: {
@@ -18,7 +22,16 @@ const SHOT_PACKAGE_JSON_SCHEMA = {
     aspect_ratio: { type: 'string' },
     total_duration_s: { type: 'number' },
     total_runtime_label: { type: 'string' },
-    style_and_continuity_bible: {
+    project_metadata: {
+      type: 'object',
+      properties: {
+        resolution: { type: 'string' },
+        frame_rate: { type: 'integer' },
+        video_format: { type: 'string' },
+        audio_available: { type: 'boolean' },
+      },
+    },
+    style_guide: {
       type: 'object',
       properties: {
         visual_medium_and_render_look: { type: 'string' },
@@ -44,6 +57,7 @@ const SHOT_PACKAGE_JSON_SCHEMA = {
               id: { type: 'string' },
               name: { type: 'string' },
               description: { type: 'string' },
+              voice_profile: { type: 'string' },
             },
             required: ['id', 'name', 'description'],
           },
@@ -80,6 +94,55 @@ const SHOT_PACKAGE_JSON_SCHEMA = {
           uncertain_flags: {
             type: 'array',
             items: { type: 'string' },
+          },
+          attributes: {
+            type: 'object',
+            properties: {
+              scene_id: { type: 'string' },
+              scene_title: { type: 'string' },
+              location_type: { type: 'string' },
+              time_of_day: { type: 'string' },
+              scene_mood: { type: 'string' },
+              evidence_classification: { type: 'string' },
+              observation_confidence: { type: 'number' },
+              props: { type: 'array', items: { type: 'string' } },
+              sound_effects: { type: 'array', items: { type: 'string' } },
+              ambient_sound: { type: 'string' },
+              dialogue: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    speaker: { type: 'string' },
+                    text: { type: 'string' },
+                    language: { type: 'string' },
+                    delivery: { type: 'string' },
+                    emotion: { type: 'string' },
+                  },
+                  required: ['speaker', 'text'],
+                },
+              },
+              background_music: {
+                type: 'object',
+                properties: {
+                  description: { type: 'string' },
+                  genre: { type: 'string' },
+                  mood: { type: 'string' },
+                  tempo_bpm: { type: 'integer' },
+                },
+              },
+              detected_text: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    text: { type: 'string' },
+                    position: { type: 'string' },
+                  },
+                  required: ['text'],
+                },
+              },
+            },
           },
         },
         required: [
@@ -131,12 +194,21 @@ const SHOT_PACKAGE_JSON_SCHEMA = {
     'aspect_ratio',
     'total_duration_s',
     'total_runtime_label',
-    'style_and_continuity_bible',
+    'style_guide',
     'shots',
     'master_stitch_notes',
   ],
 };
 
+const ALLOWED_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/mov',
+  'video/x-m4v',
+]);
+
+// Shared standard Gemini client (free-tier gemini-helium / gemini-3.5-flash-lite)
 function createGeminiClient() {
   return new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
@@ -144,16 +216,132 @@ function createGeminiClient() {
   });
 }
 
+// Dedicated v1beta client for free-tier Gemini 3.8 Flash Lite TTS
+function createAudioGeminiClient() {
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    apiVersion: 'v1beta',
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+/**
+ * Implements the full Cinematic Video Reverse Engineering Agent prompt (from video_master.md)
+ * paired with sparse video_attributes.json extraction (include only attributes relevant to each shot).
+ */
+function buildAnalysisPrompt(targetSyntax: string, mode: string): string {
+  return [
+    '# MASTER PROMPT: CINEMATIC VIDEO REVERSE ENGINEERING AGENT',
+    'You are an expert Video Reverse Engineering Analyst, Cinematographer, Film Editor, Sound Designer, Computer Vision Analyst, and AI Video Generation Prompt Engineer.',
+    'Analyze the complete source video shot by shot with maximum observable accuracy and return valid JSON strictly matching the schema.',
+    '',
+    '## CORE DIRECTIVES (FROM VIDEO_MASTER.MD):',
+    '1. VIDEO INPUT & SCENE/SHOT BOUNDARIES: Identify scene boundaries (continuous narrative/location segments) and individual camera shots separately. Extract duration, aspect ratio, estimated frame rate, audio availability, overall visual style, color grading, recurring characters, locations, props, music, repeated SFX, dialogue, and visible on-screen text.',
+    '2. SHOT DETECTION & TIMECODES: Divide into chronological shots with precise start_time, end_time, duration_s (matching timestamp delta), and exact observable cut_type (Hard cut, Match cut, Jump cut, Whip pan, Dissolve, Fade). Never invent unverified transitions.',
+    '3. VISUAL OBSERVATION: Describe exactly what is visible in chronological order (foreground, midground, background, character positions, gaze, facial expressions, physical object interactions). Separate observed facts from inferred meaning; never fabricate unseen events.',
+    '4. CAMERA & CINEMATOGRAPHY: In framing_and_lens explicitly state Shot Size (ECU, CU, MCU, MS, MWS, WS, EWS, POV, OTS, Two-Shot), Camera Angle (Eye-level, Low-angle, High-angle, Bird-eye, Worm-eye, Dutch), estimated Lens/Focal Length (24mm, 35mm, 50mm, 85mm), and Depth of Field. In camera_motion state exact movement (Static lock-off, Slow push-in, Lateral tracking dolly, Tilt, Whip pan, Crane, Orbit, Handheld sway).',
+    '5. CHARACTER & ENVIRONMENT LOCKS: Track recurring characters with stable IDs, clothing/accessories, visible appearance, and vocal profile (voice_profile for ElevenLabs recreation) inside style_guide.character_locks. Lock locations and architecture inside style_guide.environment_set_locks.',
+    '6. ACTION & PHYSICS: Describe concrete starting/ending states, direction, speed, hand-object contact points, gravity, liquid/fabric/particle behavior — never vague phrasing like "moves naturally".',
+    '7. LIGHTING & VISUAL STYLE: Detail key/fill/back/practical light sources, Kelvin color temperature (e.g., 2700K warm practical vs 4800K overhead fluorescent vs 6500K cool rim), shadow hardness, contrast, and render shading.',
+    '8. AUDIO ANALYSIS (SEPARATE TRACKS): Independently extract audible spoken dialogue (exact words, speaker, language ISO code, emotional delivery — never fabricate unintelligible speech), sound effects (SFX), ambient room tone, and background music (genre, mood, estimated BPM) inside each shot attributes block and style_guide.audio_score_sfx_baseline.',
+    '9. ON-SCREEN TEXT & OCR: Record visible written text (clocks, signs, logos, subtitles) in attributes.detected_text strictly separated from spoken dialogue.',
+    '10. CONTINUITY & UNCERTAINTY: Flag high_risk_continuity shots (costume swaps, complex VFX, long >10s beats, prop handoffs) and populate uncertain_flags whenever motion blur or occlusion prevents certainty. Classify evidence_classification as "observed", "inferred", "generated", or "unknown".',
+    '11. STANDALONE AI VIDEO PROMPT: For each shot, generate a rich standalone ai_video_prompt (subject, appearance, location, composition, angle, lens, camera move, lighting, action, physics, style, continuity) plus a separate negative_avoid list.',
+    '12. SPARSE ATTRIBUTES RULE: Inside each shot "attributes" object, ONLY include fields actually present or relevant for that shot (e.g., omit dialogue if nobody speaks in that shot, omit detected_text if no visible text appears).',
+    '',
+    `Target generator syntax: ${targetSyntax}`,
+    `Generation mode: ${mode}`,
+  ].join('\n');
+}
+
+async function runVideoAnalysis(
+  videoInput: Record<string, unknown>,
+  targetSyntax: string,
+  mode: string,
+  meta: { id: string; fallbackTitle: string; sourceUrl: string; folderId: string },
+): Promise<{ shotPackage: ShotPackage; model: string }> {
+  const ai = createGeminiClient();
+  const prompt = buildAnalysisPrompt(targetSyntax, mode);
+  const models = ['gemini-3.5-flash-lite', 'gemini-helium'];
+  let lastError: unknown = null;
+
+  for (const model of models) {
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        input: [
+          videoInput as unknown as { type: 'text'; text: string },
+          {
+            type: 'text',
+            text: prompt,
+          },
+        ],
+        generation_config: {
+          thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: SHOT_PACKAGE_JSON_SCHEMA,
+        },
+        store: false,
+      });
+
+      const rawJson = interaction.output_text?.trim();
+      if (!rawJson) {
+        throw new Error('Model returned empty output.');
+      }
+
+      const parsed = JSON.parse(rawJson);
+      const rawShots = Array.isArray(parsed.shots) ? parsed.shots : [];
+      const shotPackage: ShotPackage = {
+        id: meta.id,
+        folder_id: meta.folderId,
+        title: parsed.title || meta.fallbackTitle,
+        source_url: meta.sourceUrl,
+        aspect_ratio: parsed.aspect_ratio || '16:9',
+        total_duration_s: Number(parsed.total_duration_s) || 0,
+        total_runtime_label: parsed.total_runtime_label || '00:00',
+        target_generator_syntax: targetSyntax,
+        mode,
+        created_at: new Date().toISOString(),
+        project_metadata: parsed.project_metadata,
+        style_guide: parsed.style_guide,
+        shots: rawShots.map((s: Record<string, unknown>) => ({
+          ...s,
+          status: 'draft',
+        })),
+        master_stitch_notes: parsed.master_stitch_notes,
+      };
+
+      return { shotPackage, model };
+    } catch (err: unknown) {
+      lastError = err;
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500;
+      if (status === 400 || status === 401 || status === 403) {
+        break;
+      }
+    }
+  }
+
+  throw lastError ?? new Error('Video analysis service temporarily unavailable.');
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '30mb' }));
 
   app.post('/api/analyze-video', async (req, res) => {
     const rawUrl = typeof req.body?.youtubeUrl === 'string' ? req.body.youtubeUrl : '';
+    const folderId =
+      typeof req.body?.folderId === 'string' ? req.body.folderId.slice(0, 120) : '';
     const targetSyntax =
       typeof req.body?.targetSyntax === 'string' && req.body.targetSyntax.trim()
         ? req.body.targetSyntax.trim().slice(0, 120)
-        : 'General / Seedance 2.0 compatible';
+        : 'Google Flow Omni';
     const mode =
       typeof req.body?.mode === 'string' && req.body.mode.trim()
         ? req.body.mode.trim().slice(0, 120)
@@ -173,95 +361,275 @@ async function startServer() {
       return;
     }
 
-    const prompt = [
-      'You are a senior AI film director and reverse-prompt engineer.',
-      'Analyze this video from start to finish and output a structured shot-by-shot reconstruction package strictly matching the JSON schema.',
-      'Rules:',
-      '- Describe only what is visually and audibly observable; never claim recovered original prompts or seeds.',
-      '- Split on every meaningful cut, camera change, or beat transition.',
-      '- Keep character wardrobe, face/build, lighting, and set attributes locked via style_and_continuity_bible.',
-      '- Avoid vague buzzwords unless paired with concrete lens, lighting, surface, and motion cues.',
-      '- If any segment is obscured, blurred, or too fast to verify, include a concise note in uncertain_flags rather than guessing.',
-      `Target generator syntax: ${targetSyntax}`,
-      `Generation mode: ${mode}`,
-    ].join('\n');
+    try {
+      const { shotPackage, model } = await runVideoAnalysis(
+        { type: 'video', uri: check.normalizedUrl },
+        targetSyntax,
+        mode,
+        {
+          id: `yt_${check.videoId}_${Date.now()}`,
+          fallbackTitle: `YouTube Video (${check.videoId})`,
+          sourceUrl: check.normalizedUrl,
+          folderId,
+        },
+      );
+      res.json({ package: shotPackage, model });
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500;
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Video analysis service temporarily unavailable.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+    }
+  });
+
+  app.post('/api/analyze-video-file', async (req, res) => {
+    const dataBase64 = typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64.trim() : '';
+    const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+    const fileName =
+      typeof req.body?.fileName === 'string' && req.body.fileName.trim()
+        ? req.body.fileName.trim().slice(0, 160)
+        : 'Uploaded Video Clip';
+    const folderId =
+      typeof req.body?.folderId === 'string' ? req.body.folderId.slice(0, 120) : '';
+    const targetSyntax =
+      typeof req.body?.targetSyntax === 'string' && req.body.targetSyntax.trim()
+        ? req.body.targetSyntax.trim().slice(0, 120)
+        : 'Google Flow Omni';
+    const mode =
+      typeof req.body?.mode === 'string' && req.body.mode.trim()
+        ? req.body.mode.trim().slice(0, 120)
+        : 'image-to-video (first-frame anchored) & text-to-video';
+
+    if (!dataBase64 || dataBase64.length < 32) {
+      res.status(400).json({ error: 'Upload a valid MP4, MOV, or WebM video clip.' });
+      return;
+    }
+
+    if (!ALLOWED_VIDEO_MIMES.has(mimeType)) {
+      res.status(400).json({ error: 'Unsupported video format. Use MP4, MOV, or WebM.' });
+      return;
+    }
+
+    if (dataBase64.length > 28 * 1024 * 1024) {
+      res.status(400).json({ error: 'Video clip is too large. Keep uploads under 20 MB.' });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      const normalizedMime = mimeType === 'video/mov' ? 'video/quicktime' : mimeType;
+      const { shotPackage, model } = await runVideoAnalysis(
+        { type: 'video', mime_type: normalizedMime, data: dataBase64 },
+        targetSyntax,
+        mode,
+        {
+          id: `clip_${Date.now()}`,
+          fallbackTitle: fileName.replace(/\.[^.]+$/, ''),
+          sourceUrl: `local-file://${encodeURIComponent(fileName)}`,
+          folderId,
+        },
+      );
+      res.json({ package: shotPackage, model });
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500;
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Local video analysis temporarily unavailable.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+    }
+  });
+
+  // Cross-Video Bilingual (English / Tamil / Tanglish) AI Director Coach
+  app.post('/api/studio-chat', async (req, res) => {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message || message.length > 2000) {
+      res.status(400).json({ error: 'Enter a question up to 2,000 characters.' });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({
+        error: 'GEMINI_API_KEY is not configured on the server.',
+      });
+      return;
+    }
+
+    const language =
+      req.body?.language === 'ta' || req.body?.language === 'ta-en' ? req.body.language : 'en';
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
+    const contextObj =
+      req.body?.context && typeof req.body.context === 'object'
+        ? (req.body.context as Record<string, unknown>)
+        : {};
+
+    const languageRule =
+      language === 'ta'
+        ? 'LANGUAGE RULE: Respond naturally in clear, friendly spoken Tamil (தமிழ் script) while keeping standard film technical terms (like Close-Up, 35mm, 2700K, Dolly Push-In, Google Flow Omni) readable alongside their simple Tamil meaning.'
+        : language === 'ta-en'
+          ? 'LANGUAGE RULE: Respond in warm conversational Tanglish (natural mix of English + Tamil, e.g., "Indha shot-la 35mm low-angle use pannirukanga...") so a Tamil beginner filmmaker understands instantly.'
+          : 'LANGUAGE RULE: Respond in friendly, plain beginner English.';
+
+    const repoOverview = Array.isArray(contextObj.repositoryVideos)
+      ? `Videos in user repository (${contextObj.repositoryVideos.length} total): ${JSON.stringify(contextObj.repositoryVideos).slice(0, 1200)}`
+      : '';
+
+    const crossVideoHits = Array.isArray(contextObj.matchedShots) && contextObj.matchedShots.length > 0
+      ? `Cross-video matching shots found across the repository for this query: ${JSON.stringify(contextObj.matchedShots).slice(0, 2600)}`
+      : '';
+
+    const contextLines = [
+      'You are ShotScript AI Film Director — an expert AI film director, cinematographer, and sound designer coaching a beginner.',
+      languageRule,
+      'You have visibility into ALL videos in the user repository (see cross-video matching shots below). When the user asks to find, compare, or suggest shots across multiple uploaded videos, reference the exact video title, Shot number, timecode, camera/lighting technique, and audio/ElevenLabs tip!',
+      'Tailor prompt advice for Google Flow Omni, Seedance 2.5, Muse 2, Happywon, Maggi, Google Veo, Kling, Runway Gen-4, and ElevenLabs audio.',
+      'If the user asks to generate a live image inside chat, politely explain that live runtime image generation requires linking a paid Gemini API key (currently skipped), and offer a ready-to-copy visual image prompt they can paste into their generator OR suggest using the built-in Visual Prompt Builder & 1-Click Keyframe Grabber.',
+      'Keep replies crisp, friendly, practical, and easy to scan (4-7 short lines or bullet points unless asked for deeper detail).',
+      contextObj.videoTitle ? `Active video package: ${String(contextObj.videoTitle).slice(0, 140)}` : '',
+      contextObj.activeView ? `Current studio tab: ${String(contextObj.activeView).slice(0, 40)}` : '',
+      contextObj.selectedShot
+        ? `Currently selected shot: ${JSON.stringify(contextObj.selectedShot).slice(0, 950)}`
+        : '',
+      contextObj.styleGuideSummary
+        ? `Style Guide summary: ${String(contextObj.styleGuideSummary).slice(0, 700)}`
+        : '',
+      repoOverview,
+      crossVideoHits,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const transcript = rawHistory
+      .map((item: unknown) => {
+        if (!item || typeof item !== 'object') return '';
+        const rec = item as Record<string, unknown>;
+        const role = rec.role === 'assistant' ? 'Director' : 'User';
+        return `${role}: ${String(rec.text ?? '').slice(0, 600)}`;
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    const fullPrompt = [
+      contextLines,
+      transcript ? `\nRecent conversation:\n${transcript}` : '',
+      `\nUser message: ${message}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const ai = createGeminiClient();
-    const models = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
+    const models = ['gemini-helium', 'gemini-3.5-flash-lite'];
     let lastError: unknown = null;
 
     for (const model of models) {
       try {
         const interaction = await ai.interactions.create({
           model,
-          input: [
-            {
-              type: 'video',
-              uri: check.normalizedUrl,
-            } as unknown as { type: 'text'; text: string },
-            {
-              type: 'text',
-              text: prompt,
-            },
-          ],
+          input: fullPrompt,
           generation_config: {
-            thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-          },
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: SHOT_PACKAGE_JSON_SCHEMA,
+            thinking_level: 'minimal',
           },
           store: false,
         });
-
-        const rawJson = interaction.output_text?.trim();
-        if (!rawJson) {
-          throw new Error('Model returned empty output.');
-        }
-
-        const parsed = JSON.parse(rawJson);
-        const shotPackage: ShotPackage = {
-          id: `yt-${check.videoId}-${Date.now()}`,
-          title: parsed.title || `YouTube Video (${check.videoId})`,
-          source_url: check.normalizedUrl,
-          aspect_ratio: parsed.aspect_ratio || '16:9',
-          total_duration_s: Number(parsed.total_duration_s) || 0,
-          total_runtime_label: parsed.total_runtime_label || '00:00',
-          target_generator_syntax: targetSyntax,
-          mode,
-          created_at: new Date().toISOString(),
-          style_and_continuity_bible: parsed.style_and_continuity_bible,
-          shots: Array.isArray(parsed.shots) ? parsed.shots : [],
-          master_stitch_notes: parsed.master_stitch_notes,
-        };
-
-        res.json({ package: shotPackage, model });
+        const reply = interaction.output_text?.trim();
+        if (!reply) throw new Error('Empty AI reply.');
+        res.json({ reply, model, language });
         return;
       } catch (err: unknown) {
         lastError = err;
-        const status =
-          typeof err === 'object' && err !== null && 'status' in err
-            ? Number((err as { status?: number }).status)
-            : 500;
-        if (status === 400 || status === 401 || status === 403) {
-          break;
-        }
       }
     }
 
-    const status =
-      typeof lastError === 'object' && lastError !== null && 'status' in lastError
-        ? Number((lastError as { status?: number }).status)
-        : 500;
-    const message =
-      lastError instanceof Error
-        ? lastError.message
-        : 'Video analysis service temporarily unavailable.';
+    const errMsg =
+      lastError instanceof Error ? lastError.message : 'AI Director is temporarily unavailable.';
+    res.status(500).json({ error: errMsg });
+  });
 
-    res.status(status >= 400 && status < 600 ? status : 500).json({
-      error: message,
-    });
+  // Free-tier Gemini 3.8 Flash Lite TTS for English & Tamil Director Voice + Dialogue Samples
+  app.post('/api/tts', async (req, res) => {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText || rawText.length > 900) {
+      res.status(400).json({ error: 'Provide text between 1 and 900 characters for voice playback.' });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+      return;
+    }
+
+    const lang = req.body?.language === 'ta' || req.body?.language === 'ta-IN' ? 'ta-IN' : 'en-US';
+    const requestedVoice = typeof req.body?.voice === 'string' ? req.body.voice : 'Kore';
+    const allowedVoices = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+    const voice = allowedVoices.has(requestedVoice) ? requestedVoice : 'Kore';
+    const style =
+      typeof req.body?.style === 'string' && req.body.style.trim()
+        ? req.body.style.trim().slice(0, 140)
+        : lang === 'ta-IN'
+          ? 'Warm, friendly film director speaking clearly in natural Tamil'
+          : 'Warm, articulate film director coaching clearly';
+
+    try {
+      const audioAi = createAudioGeminiClient();
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: rawText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: lang,
+              voice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        throw new Error('TTS model returned no audio data.');
+      }
+
+      res.json({
+        audioBase64: audio.data,
+        mimeType: audio.mime_type || 'audio/wav',
+        model: 'gemini-3.8-flash-lite-tts',
+      });
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500;
+      const message = err instanceof Error ? err.message : 'Voice generation unavailable.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+    }
   });
 
   if (process.env.NODE_ENV !== 'production') {

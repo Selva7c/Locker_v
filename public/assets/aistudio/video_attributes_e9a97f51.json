@@ -1,0 +1,538 @@
+
+{
+  // =====================================================
+  // 1. PROJECT INFORMATION
+  // Overall information about the source video and project.
+  // =====================================================
+  "project": {
+    "project_id": "project_001",
+    "project_name": "Video Analysis Project",
+    "source_video": "input_video.mp4",
+    "video_duration": 120.0,
+    "resolution": "1920x1080",
+    "width": 1920,
+    "height": 1080,
+    "aspect_ratio": "16:9",
+    "frame_rate": 24,
+    "total_frames": 2880,
+    "video_format": "MP4",
+    "video_codec": null,
+    "audio_available": true,
+    "audio_sample_rate": null,
+    "audio_channels": null
+  },
+
+  // =====================================================
+  // 2. SCENE INFORMATION
+  // Describes the overall scene, location and atmosphere.
+  // One scene can contain multiple shots.
+  // =====================================================
+  "scene": {
+    "scene_id": "scene_001",
+    "scene_number": 1,
+    "scene_title": "Scene description",
+    "start_time": "00:00",
+    "end_time": "00:15",
+    "duration_s": 15.0,
+    "location": {
+      "location_id": "location_001",
+      "location_type": "Interior / Exterior",
+      "location_name": null,
+      "description": "Description of the environment",
+      "architecture": null,
+      "background": null,
+      "foreground": null,
+      "time_of_day": null,
+      "weather": null,
+      "environment_details": []
+    },
+    "scene_mood": "Happy / Sad / Tense / Romantic",
+    "scene_atmosphere": "Overall environmental feeling",
+    "scene_characters": [],
+    "scene_props": [],
+    "scene_visual_style": null
+  },
+
+  // =====================================================
+  // 3. SHOT IDENTIFICATION AND TIMING
+  // Identifies each individual camera shot and its duration.
+  // =====================================================
+  "shot": {
+    "shot_id": "shot_001",
+    "scene_id": "scene_001",
+    "shot_number": 1,
+    "start_time": "00:00",
+    "end_time": "00:03",
+    "duration_s": 3.0,
+    "frame_start": 0,
+    "frame_end": 71,
+    "frame_rate": 24,
+    "cut_type": "Hard cut",
+    "shot_boundary_confidence": 0.98,
+    "status": "draft"
+  },
+
+  // =====================================================
+  // 4. OBSERVATION AND DESCRIPTION
+  // Records what is actually visible in the original shot.
+  // =====================================================
+  "observation": {
+    "description": "Detailed description of what happens",
+    "primary_event": "Main action",
+    "secondary_events": [],
+    "foreground": [],
+    "midground": [],
+    "background": [],
+    "visual_details": [],
+    "confidence": 0.95,
+    "uncertain_flags": []
+  },
+
+  // =====================================================
+  // 5. SUBJECT / CHARACTER DETAILS
+  // Describes people, animals or other main subjects.
+  // Includes position, expression, pose and movement.
+  // =====================================================
+  "subjects": [
+    {
+      "subject_id": "subject_001",
+      "character_reference": null,
+      "subject_type": "Human",
+      "name": null,
+      "approximate_age_range": null,
+      "appearance": null,
+      "gender_presentation": null,
+      "screen_position": "Center",
+      "depth_position": "Foreground",
+      "body_orientation": "Facing camera",
+      "gaze_direction": "Looking forward",
+      "facial_expression": "Smiling",
+      "emotion": "Happy",
+      "body_language": "Standing naturally",
+      "pose": "Standing",
+      "wardrobe": {
+        "outfit": null,
+        "colours": [],
+        "fabric": null,
+        "accessories": [],
+        "hairstyle": null
+      },
+      "movement": {
+        "type": "Walking",
+        "direction": "Left to right",
+        "speed": "Normal",
+        "start_time": null,
+        "end_time": null
+      },
+      "visibility": "Fully visible",
+      "occlusion": null,
+      "continuity_notes": null
+    }
+  ],
+
+  // =====================================================
+  // 6. CAMERA AND CINEMATOGRAPHY
+  // Describes framing, camera position, lens and movement.
+  // =====================================================
+  "camera": {
+    "shot_type": "Medium shot",
+    "shot_size": "Medium",
+    "framing": "Single subject",
+    "camera_angle": "Eye-level",
+    "camera_height": null,
+    "camera_position": "In front of subject",
+    "camera_distance": null,
+    "camera_orientation": "Facing subject",
+    "lens": {
+      "lens_type": "Normal",
+      "focal_length_mm": 50,
+      "aperture": null,
+      "focus_distance": null,
+      "depth_of_field": "Moderate",
+      "distortion": null,
+      "bokeh": null
+    },
+    "focus": {
+      "focus_target": "Main subject",
+      "focus_behavior": "Static focus",
+      "rack_focus": false,
+      "focus_transition": null
+    },
+    "camera_motion": {
+      "type": "Static",
+      "direction": null,
+      "speed": "None",
+      "movement_path": null,
+      "stabilization": "Tripod",
+      "handheld": false
+    },
+    "composition": {
+      "rule": "Rule of thirds",
+      "subject_position": "Center",
+      "headroom": "Normal",
+      "lead_room": null,
+      "negative_space": null,
+      "symmetry": null,
+      "leading_lines": null
+    },
+    "perspective": null,
+    "aspect_ratio": "16:9"
+  },
+
+  // =====================================================
+  // 7. LIGHTING
+  // Describes light sources, direction, intensity and shadows.
+  // =====================================================
+  "lighting": {
+    "lighting_type": "Natural / Artificial / Mixed",
+    "key_light": {
+      "source": "Sunlight",
+      "direction": "Camera left",
+      "intensity": "Medium",
+      "quality": "Soft"
+    },
+    "fill_light": {
+      "source": "Ambient light",
+      "intensity": "Low"
+    },
+    "back_light": {
+      "source": null,
+      "intensity": null
+    },
+    "practical_lights": [],
+    "light_direction": "Side lighting",
+    "colour_temperature": "Warm",
+    "exposure": "Balanced",
+    "contrast": "Medium",
+    "shadow_quality": "Soft",
+    "highlight_details": null,
+    "lighting_mood": "Warm and natural"
+  },
+
+  // =====================================================
+  // 8. ENVIRONMENT AND BACKGROUND
+  // Captures surroundings, weather and environmental details.
+  // =====================================================
+  "environment": {
+    "interior_or_exterior": "Exterior",
+    "location_description": null,
+    "background_elements": [],
+    "furniture": [],
+    "architecture": [],
+    "vegetation": [],
+    "weather": null,
+    "time_of_day": null,
+    "atmospheric_effects": [],
+    "environmental_motion": []
+  },
+
+  // =====================================================
+  // 9. PROPS AND OBJECTS
+  // Tracks objects, their appearance, position and ownership.
+  // =====================================================
+  "props": [
+    {
+      "prop_id": "prop_001",
+      "name": "Object name",
+      "description": "Detailed object description",
+      "object_type": "Handheld object",
+      "material": null,
+      "colour": null,
+      "size": null,
+      "screen_position": null,
+      "held_by": null,
+      "hand": null,
+      "orientation": null,
+      "movement": null,
+      "interaction": null,
+      "visibility": "Visible",
+      "continuity_lock": true
+    }
+  ],
+
+  // =====================================================
+  // 10. ACTION AND PHYSICAL INTERACTIONS
+  // Describes how subjects and objects move and interact.
+  // =====================================================
+  "action": {
+    "primary_action": "Main physical action",
+    "secondary_actions": [],
+    "starting_state": "Initial subject and object positions",
+    "ending_state": "Final subject and object positions",
+    "movement_direction": null,
+    "movement_speed": null,
+    "acceleration": null,
+    "physical_interactions": [],
+    "contact_points": [],
+    "object_physics": [],
+    "gravity_effects": [],
+    "motion_intensity": "Low / Medium / High",
+    "action_timeline": [
+      {
+        "start_time": "00:00",
+        "end_time": "00:03",
+        "description": "Action occurring during this interval"
+      }
+    ]
+  },
+
+  // =====================================================
+  // 11. DIALOGUE AND SPEECH
+  // Captures exact spoken words and delivery characteristics.
+  // =====================================================
+  "dialogue": [
+    {
+      "dialogue_id": "dialogue_001",
+      "speaker_id": "subject_001",
+      "speaker_name": null,
+      "text": "Exact spoken dialogue",
+      "language": "en-US",
+      "start_time": "00:01",
+      "end_time": "00:03",
+      "delivery": "Calm and conversational",
+      "emotion": "Happy",
+      "voice_type": "Male",
+      "pitch": "Medium",
+      "pace": "Normal",
+      "volume": "Medium",
+      "lip_sync_required": true,
+      "transcription_confidence": 0.98
+    }
+  ],
+
+  // =====================================================
+  // 12. AUDIO AND SOUND DESIGN
+  // Separates speech, narration, SFX, ambience and music.
+  // =====================================================
+  "audio": {
+    "dialogue": [],
+    "voice_over": [
+      {
+        "text": null,
+        "speaker": null,
+        "start_time": null,
+        "end_time": null,
+        "delivery": null
+      }
+    ],
+    "sound_effects": [
+      {
+        "sound_id": "sfx_001",
+        "description": "Sound effect description",
+        "start_time": null,
+        "end_time": null,
+        "intensity": null,
+        "spatial_position": null
+      }
+    ],
+    "ambient_sound": [
+      {
+        "description": "Environmental background sound",
+        "level": "Low"
+      }
+    ],
+    "background_music": {
+      "description": "Music description",
+      "genre": null,
+      "mood": null,
+      "tempo_bpm": null,
+      "start_time": null,
+      "end_time": null,
+      "volume": "Low"
+    },
+    "audio_mix": {
+      "dialogue_priority": "High",
+      "dialogue_level": null,
+      "music_level": null,
+      "ambience_level": null,
+      "stereo_position": null,
+      "audio_fade_in": null,
+      "audio_fade_out": null
+    }
+  },
+
+  // =====================================================
+  // 13. VISUAL STYLE AND IMAGE QUALITY
+  // Describes the visual treatment and rendering appearance.
+  // =====================================================
+  "visual_style": {
+    "style": "Photorealistic",
+    "genre": "Cinematic",
+    "colour_palette": [],
+    "colour_grading": "Natural warm tones",
+    "saturation": "Medium",
+    "contrast": "Medium",
+    "sharpness": "High",
+    "texture": "Realistic",
+    "film_grain": null,
+    "motion_blur": null,
+    "vignette": null,
+    "visual_effects": []
+  },
+
+  // =====================================================
+  // 14. TEXT, SUBTITLES AND GRAPHICS
+  // Detects visible written content, separate from speech.
+  // =====================================================
+  "text_and_graphics": {
+    "detected_text": [
+      {
+        "text_id": "text_001",
+        "text": "Visible text",
+        "language": null,
+        "script": null,
+        "position": "Bottom centre",
+        "font_style": null,
+        "font_size": null,
+        "colour": null,
+        "start_time": null,
+        "end_time": null,
+        "animation": null,
+        "ocr_confidence": null
+      }
+    ],
+    "subtitles": [],
+    "captions": [],
+    "titles": [],
+    "lower_thirds": [],
+    "logos": [],
+    "watermarks": [],
+    "screen_content": [],
+    "graphic_animations": []
+  },
+
+  // =====================================================
+  // 15. EDITING AND TRANSITIONS
+  // Describes cuts, transitions, speed changes and effects.
+  // =====================================================
+  "editing": {
+    "in_transition": "Hard cut",
+    "out_transition": "Hard cut",
+    "transition_duration_s": 0,
+    "cut_type": "Hard cut",
+    "playback_speed": 1.0,
+    "speed_ramping": false,
+    "slow_motion": false,
+    "freeze_frame": false,
+    "match_cut": false,
+    "j_cut": false,
+    "l_cut": false,
+    "audio_crossfade": null,
+    "video_effects": [],
+    "compositing": [],
+    "stabilization": null
+  },
+
+  // =====================================================
+  // 16. SPATIAL RELATIONSHIPS
+  // Describes the positions of multiple subjects and objects.
+  // =====================================================
+  "spatial_relationships": [
+    {
+      "entity_1": "subject_001",
+      "relationship": "Standing beside",
+      "entity_2": "subject_002",
+      "relative_position": "Left of",
+      "distance": null,
+      "depth_relationship": "Same plane"
+    }
+  ],
+
+  // =====================================================
+  // 17. KEYFRAMES AND IMPORTANT FRAMES
+  // Records the visual state at important points in the shot.
+  // =====================================================
+  "keyframes": {
+    "opening_frame": {
+      "timestamp": "00:00",
+      "description": "Initial visual composition",
+      "image_reference": null
+    },
+    "middle_frame": {
+      "timestamp": "00:01.5",
+      "description": "Main action state",
+      "image_reference": null
+    },
+    "closing_frame": {
+      "timestamp": "00:03",
+      "description": "Final visual composition",
+      "image_reference": null
+    },
+    "additional_keyframes": []
+  },
+
+  // =====================================================
+  // 18. CONTINUITY
+  // Ensures visual consistency between neighbouring shots.
+  // =====================================================
+  "continuity": {
+    "previous_shot_id": null,
+    "next_shot_id": null,
+    "opening_frame_reference": null,
+    "closing_frame_reference": null,
+    "character_identity_lock": true,
+    "character_position_lock": false,
+    "wardrobe_lock": true,
+    "prop_continuity_lock": true,
+    "location_lock": true,
+    "screen_direction_lock": true,
+    "camera_axis_consistency": true,
+    "lighting_match_required": true,
+    "high_risk_continuity": false,
+    "continuity_notes": []
+  },
+
+  // =====================================================
+  // 19. AI VIDEO GENERATION PROMPT
+  // Contains instructions for recreating this individual shot.
+  // =====================================================
+  "ai_video_generation": {
+    "ai_video_prompt": "Complete standalone prompt for generating the shot",
+    "negative_prompt": [
+      "Visual defects",
+      "Incorrect anatomy",
+      "Unwanted objects",
+      "Unnatural movement"
+    ],
+    "reference_images": [],
+    "reference_videos": [],
+    "reference_audio": [],
+    "model": null,
+    "generation_seed": null,
+    "generation_duration_s": null,
+    "generation_aspect_ratio": "16:9",
+    "generation_frame_rate": 24,
+    "camera_control": null,
+    "motion_control": null
+  },
+
+  // =====================================================
+  // 20. VALIDATION AND UNCERTAINTY
+  // Records confidence, missing information and analysis errors.
+  // =====================================================
+  "analysis_quality": {
+    "observation_confidence": 0.95,
+    "camera_analysis_confidence": null,
+    "lighting_analysis_confidence": null,
+    "audio_analysis_confidence": null,
+    "ocr_confidence": null,
+    "uncertain_flags": [],
+    "missing_attributes": [],
+    "validation_errors": [],
+    "validation_status": "pending"
+  },
+
+  // =====================================================
+  // 21. ASSET REFERENCES
+  // Links extracted media assets to the original shot.
+  // =====================================================
+  "assets": {
+    "source_video_id": "source_video_001",
+    "extracted_frames": [],
+    "character_reference_images": [],
+    "location_reference_images": [],
+    "prop_reference_images": [],
+    "audio_clips": [],
+    "generated_video": null
+  }
+}

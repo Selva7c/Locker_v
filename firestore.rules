@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // GLOBAL DEFAULT DENY
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // HELPER FUNCTIONS
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidAccent(accent) {
+      return accent in ['amber', 'teal', 'sky', 'rose', 'violet', 'slate'];
+    }
+
+    function isValidFolderIcon(icon) {
+      return icon in ['folder', 'film', 'sparkles', 'clapperboard', 'camera', 'flame', 'globe', 'music', 'star', 'rocket'];
+    }
+
+    function isValidFavoriteCategory(category) {
+      return category in ['prompt', 'camera', 'lighting', 'style'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly(['ownerId', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['ownerId', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data, userId, folderId) {
+      return data.keys().hasOnly(['id', 'ownerId', 'parentId', 'name', 'accent', 'icon', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['id', 'ownerId', 'name', 'accent', 'createdAt', 'updatedAt'])
+        && data.id == folderId
+        && data.ownerId == userId
+        && (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.accent is string && isValidAccent(data.accent)
+        && (!('icon' in data) || (data.icon is string && isValidFolderIcon(data.icon)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPackage(data, userId, packageId) {
+      return data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'folderId',
+          'videoTitle',
+          'sourceUrl',
+          'shotCount',
+          'approvedCount',
+          'highRiskCount',
+          'payloadJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id',
+          'ownerId',
+          'folderId',
+          'videoTitle',
+          'sourceUrl',
+          'shotCount',
+          'approvedCount',
+          'highRiskCount',
+          'payloadJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == packageId
+        && data.ownerId == userId
+        && data.folderId is string && data.folderId.size() <= 128
+        && data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 200
+        && data.sourceUrl is string && data.sourceUrl.size() <= 1000
+        && data.shotCount is int && data.shotCount >= 0 && data.shotCount <= 500
+        && data.approvedCount is int && data.approvedCount >= 0 && data.approvedCount <= 500
+        && data.highRiskCount is int && data.highRiskCount >= 0 && data.highRiskCount <= 500
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 450000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRevision(data, userId, packageId, revisionId) {
+      return data.keys().hasOnly(['id', 'ownerId', 'packageId', 'label', 'shotCount', 'payloadJson', 'createdAt'])
+        && data.keys().hasAll(['id', 'ownerId', 'packageId', 'label', 'shotCount', 'payloadJson', 'createdAt'])
+        && data.id == revisionId
+        && data.ownerId == userId
+        && data.packageId == packageId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.shotCount is int && data.shotCount >= 0 && data.shotCount <= 500
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 450000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFavorite(data, userId, favoriteId) {
+      return data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'category',
+          'title',
+          'content',
+          'sourceVideoTitle',
+          'shotNumber',
+          'createdAt'
+        ])
+        && data.keys().hasAll([
+          'id',
+          'ownerId',
+          'category',
+          'title',
+          'content',
+          'sourceVideoTitle',
+          'shotNumber',
+          'createdAt'
+        ])
+        && data.id == favoriteId
+        && data.ownerId == userId
+        && data.category is string && isValidFavoriteCategory(data.category)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && data.sourceVideoTitle is string && data.sourceVideoTitle.size() <= 200
+        && data.shotNumber is int && data.shotNumber >= 0 && data.shotNumber <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // USER PROFILE
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+
+      // ===============================================================
+      // FOLDERS / COLLECTIONS (SUPPORTS NESTED SUBFOLDERS & ICONS)
+      // ===============================================================
+      match /folders/{folderId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(folderId)
+          && isValidFolder(request.resource.data, userId, folderId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidFolder(request.resource.data, userId, folderId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'accent', 'parentId', 'icon', 'updatedAt'])
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
+
+      // ===============================================================
+      // ANALYZED VIDEO PACKAGES
+      // ===============================================================
+      match /packages/{packageId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(packageId)
+          && isValidPackage(request.resource.data, userId, packageId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidPackage(request.resource.data, userId, packageId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'folderId',
+            'videoTitle',
+            'sourceUrl',
+            'shotCount',
+            'approvedCount',
+            'highRiskCount',
+            'payloadJson',
+            'updatedAt'
+          ])
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+
+        // ===============================================================
+        // REVISION SNAPSHOTS (IMMUTABLE)
+        // ===============================================================
+        match /revisions/{revisionId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId)
+            && isValidId(packageId)
+            && isValidId(revisionId)
+            && isValidRevision(request.resource.data, userId, packageId, revisionId)
+            && request.resource.data.createdAt == request.time;
+          allow update: if false;
+          allow delete: if isOwner(userId);
+        }
+      }
+
+      // ===============================================================
+      // REUSABLE FAVORITES LIBRARY
+      // ===============================================================
+      match /favorites/{favoriteId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(favoriteId)
+          && isValidFavorite(request.resource.data, userId, favoriteId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

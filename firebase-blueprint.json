@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated director profile stored under users/{userId}",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID matching path userId" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "Verified user email" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "RepoFolder": {
+      "title": "RepoFolder",
+      "description": "User-created folder or nested subfolder to organize analyzed video packages",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "parentId": { "type": "string", "description": "Parent folder ID or empty string for root" },
+        "name": { "type": "string" },
+        "accent": { "type": "string", "enum": ["amber", "teal", "sky", "rose", "violet", "slate"] },
+        "icon": { "type": "string", "enum": ["folder", "film", "sparkles", "clapperboard", "camera", "flame", "globe", "music", "star", "rocket"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "parentId", "name", "accent", "icon", "createdAt", "updatedAt"]
+    },
+    "VideoPackageDoc": {
+      "title": "VideoPackageDoc",
+      "description": "Analyzed AI video reconstruction package stored in Firestore (serialized JSON without binary images)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "folderId": { "type": "string", "description": "Folder ID or empty string for Uncategorized" },
+        "videoTitle": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "shotCount": { "type": "integer" },
+        "approvedCount": { "type": "integer" },
+        "highRiskCount": { "type": "integer" },
+        "payloadJson": { "type": "string", "description": "JSON string of VideoShotPackage (max 450KB, no base64 images)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "folderId",
+        "videoTitle",
+        "sourceUrl",
+        "shotCount",
+        "approvedCount",
+        "highRiskCount",
+        "payloadJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PackageRevision": {
+      "title": "PackageRevision",
+      "description": "Immutable named snapshot of a video package for version history and restore",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "packageId": { "type": "string" },
+        "label": { "type": "string" },
+        "shotCount": { "type": "integer" },
+        "payloadJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "packageId", "label", "shotCount", "payloadJson", "createdAt"]
+    },
+    "FavoriteSnippet": {
+      "title": "FavoriteSnippet",
+      "description": "Reusable bookmarked prompt, camera move, lighting setup, or style lock",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "category": { "type": "string", "enum": ["prompt", "camera", "lighting", "style"] },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "sourceVideoTitle": { "type": "string" },
+        "shotNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "category", "title", "content", "sourceVideoTitle", "shotNumber", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile owned strictly by userId"
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": "RepoFolder",
+      "description": "Private repository folders belonging to userId"
+    },
+    "/users/{userId}/packages/{packageId}": {
+      "schema": "VideoPackageDoc",
+      "description": "Private analyzed video shot packages belonging to userId"
+    },
+    "/users/{userId}/packages/{packageId}/revisions/{revisionId}": {
+      "schema": "PackageRevision",
+      "description": "Immutable revision snapshots for a video package"
+    },
+    "/users/{userId}/favorites/{favoriteId}": {
+      "schema": "FavoriteSnippet",
+      "description": "Private reusable cinematography and prompt favorites"
+    }
+  }
+}
