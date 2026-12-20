@@ -1,3 +1,5 @@
+import type { ShotAudioAttachment } from './audioLibrary';
+
 export type MediaQuadrant = 'tl' | 'tr' | 'bl' | 'br' | 'full';
 
 export interface CharacterLock {
@@ -160,6 +162,8 @@ export interface ShotItem {
   attributes?: SparseShotAttributes;
   /** Optional grabbed keyframe preview data URL (compressed) */
   keyframe_image_url?: string;
+  /** Optional audio references, prompts, or personal assets attached from Audio Design Library */
+  attached_audio?: ShotAudioAttachment[];
 }
 
 export interface HighRiskShotNote {
@@ -276,6 +280,7 @@ export type StudioView =
   | 'style_guide'
   | 'stitch'
   | 'cinematography'
+  | 'audio_library'
   | 'prompt_builder'
   | 'favorites'
   | 'json'

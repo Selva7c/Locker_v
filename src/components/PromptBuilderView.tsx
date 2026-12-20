@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Film,
+  Headphones,
   Lightbulb,
   Move,
   Palette,
@@ -21,6 +22,7 @@ import type {
   ShotItem,
   ShotPackage,
 } from '../types/shotPackage';
+import type { AudioLibraryTab } from '../types/audioLibrary';
 import {
   assembleVisualPrompt,
   GENERATOR_OPTIONS,
@@ -47,6 +49,7 @@ interface PromptBuilderViewProps {
   onCopyText: (key: string, text: string, label: string) => void;
   onApplyToActiveShot: (patch: Partial<ShotItem>) => void;
   onSaveFavorite: (snippet: Omit<FavoriteSnippet, 'id' | 'created_at'>) => void;
+  onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
 }
 
 const ASPECT_RATIOS = ['16:9', '9:16', '2.39:1', '1:1', '4:3'];
@@ -58,6 +61,7 @@ export function PromptBuilderView({
   onCopyText,
   onApplyToActiveShot,
   onSaveFavorite,
+  onOpenAudioLibrary,
 }: PromptBuilderViewProps) {
   const shotSizes = useMemo(() => getVisualsByCategory('shot_size').slice(0, 8), []);
   const cameraAngles = useMemo(() => getVisualsByCategory('camera_angle'), []);
@@ -569,16 +573,28 @@ export function PromptBuilderView({
               </h2>
             </div>
 
-            {activeAudioPreset && (
-              <button
-                type="button"
-                onClick={stopAllStudioAudio}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] font-semibold text-rose-200 transition-colors"
-              >
-                <Square className="h-3 w-3 fill-current" />
-                <span>Stop Audio</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenAudioLibrary && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAudioLibrary('prompts')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300 transition-colors"
+                >
+                  <Headphones className="h-3 w-3" />
+                  <span>Open Audio Prompt Library</span>
+                </button>
+              )}
+              {activeAudioPreset && (
+                <button
+                  type="button"
+                  onClick={stopAllStudioAudio}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] font-semibold text-rose-200 transition-colors"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                  <span>Stop Audio</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5">

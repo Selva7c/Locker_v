@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   Copy,
+  Headphones,
   ImagePlus,
   Lightbulb,
   Mic,
@@ -13,6 +14,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { FavoriteSnippet, ShotPackage, StyleGuide } from '../types/shotPackage';
+import type { AudioLibraryTab } from '../types/audioLibrary';
 import {
   extractColorSwatches,
   extractKelvinMarkers,
@@ -35,6 +37,7 @@ interface StyleGuideViewProps {
   styleGuide: StyleGuide;
   onUpdateStyleGuide: (next: StyleGuide) => void;
   onSaveFavorite: (snippet: Omit<FavoriteSnippet, 'id' | 'created_at'>) => void;
+  onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
 }
 
 function compressImageToDataUrl(file: File): Promise<string> {
@@ -71,6 +74,7 @@ export function StyleGuideView({
   styleGuide,
   onUpdateStyleGuide,
   onSaveFavorite,
+  onOpenAudioLibrary,
 }: StyleGuideViewProps) {
   const [editingImageKey, setEditingImageKey] = useState<string | null>(null);
   const [imageUrlDraft, setImageUrlDraft] = useState('');
@@ -464,6 +468,16 @@ export function StyleGuideView({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
+              {onOpenAudioLibrary && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAudioLibrary('overview')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300 transition-colors"
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                  <span>Open Audio Design Library</span>
+                </button>
+              )}
               {(
                 [
                   { id: 'heist_jazz', label: 'Play Heist-Jazz' },

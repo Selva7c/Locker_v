@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   FileJson,
+  Headphones,
   History,
   LayoutGrid,
   List,
@@ -55,6 +56,9 @@ import {
   KeyframeGrabber,
   StoryboardPrintModal,
 } from './ShotStudioTools';
+import { AudioSamplePlayer } from './audio/AudioSamplePlayer';
+import { removeAudioFromShotPatch } from '../utils/audioLibraryLogic';
+import type { AudioLibraryTab } from '../types/audioLibrary';
 
 interface ShotBreakdownViewProps {
   pkg: ShotPackage;
@@ -72,6 +76,7 @@ interface ShotBreakdownViewProps {
   onCreateRevision: (label: string) => void;
   onRestoreRevision: (revision: PackageRevision) => void;
   onDeleteRevision: (revisionId: string) => void;
+  onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
 }
 
 const STATUS_META: Record<ShotStatus, { label: string; dot: string; text: string }> = {
@@ -96,6 +101,7 @@ export function ShotBreakdownView({
   onCreateRevision,
   onRestoreRevision,
   onDeleteRevision,
+  onOpenAudioLibrary,
 }: ShotBreakdownViewProps) {
   const [layoutMode, setLayoutMode] = useState<'split' | 'storyboard'>('split');
   const [inspectorTab, setInspectorTab] = useState<'clip' | 'compare' | 'keyframe'>('clip');
@@ -1096,24 +1102,36 @@ export function ShotBreakdownView({
                           Shot Audio, Dialogue &amp; ElevenLabs Cue Sheet
                         </h3>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const key = `shot-sfx-${selectedShot.shot_number}`;
-                          setPlayingAudioKey(key);
-                          playAudioSample(shotAudio.recommendedPreset, () =>
-                            setPlayingAudioKey(null),
-                          );
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/40 text-xs font-medium text-teal-300 transition-colors"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                        <span>
-                          {playingAudioKey === `shot-sfx-${selectedShot.shot_number}`
-                            ? 'Playing Sound Preview...'
-                            : 'Play Shot Audio Sample'}
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onOpenAudioLibrary && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenAudioLibrary('explorer')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-medium text-amber-300 transition-colors"
+                          >
+                            <Headphones className="h-3.5 w-3.5" />
+                            <span>Audio Design Library</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const key = `shot-sfx-${selectedShot.shot_number}`;
+                            setPlayingAudioKey(key);
+                            playAudioSample(shotAudio.recommendedPreset, () =>
+                              setPlayingAudioKey(null),
+                            );
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/40 text-xs font-medium text-teal-300 transition-colors"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                          <span>
+                            {playingAudioKey === `shot-sfx-${selectedShot.shot_number}`
+                              ? 'Playing Sound Preview...'
+                              : 'Play Shot Audio Sample'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     {shotAudio.dialogueLines.length > 0 && (
@@ -1246,6 +1264,97 @@ export function ShotBreakdownView({
                         <span>Copy for ElevenLabs</span>
                       </button>
                     </div>
+
+                    {selectedShot.attached_audio && selectedShot.attached_audio.length > 0 && (
+                      <div className="space-y-2.5 pt-2 border-t border-slate-800/80">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                            Attached Audio Design Library Cues ({selectedShot.attached_audio.length})
+                          </p>
+                          {onOpenAudioLibrary && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenAudioLibrary('explorer')}
+                              className="text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2"
+                            >
+                              Add more
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          {selectedShot.attached_audio.map((item) => (
+                            <div
+                              key={item.id}
+                              className="rounded-lg bg-[#090e1a] border border-slate-800 p-3 space-y-2"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-slate-100">
+                                      {item.title}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono uppercase text-slate-300">
+                                      {item.kind.replace('_', ' ')}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-amber-400">
+                                      {item.categoryLabel}
+                                    </span>
+                                  </div>
+                                  {item.promptText && (
+                                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">
+                                      {item.promptText}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {item.promptText && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onCopyText(
+                                          `attached-audio-${item.id}`,
+                                          item.promptText ?? '',
+                                          `Audio prompt for ${item.title}`,
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200"
+                                    >
+                                      <Copy className="h-3 w-3 text-amber-400" />
+                                      <span>
+                                        {copiedKey === `attached-audio-${item.id}`
+                                          ? 'Copied'
+                                          : 'Copy Prompt'}
+                                      </span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateShot(
+                                        selectedShot.shot_number,
+                                        removeAudioFromShotPatch(selectedShot, item.id),
+                                      )
+                                    }
+                                    aria-label={`Remove ${item.title} from shot`}
+                                    className="p-1.5 rounded border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              {item.sampleUrl && (
+                                <AudioSamplePlayer
+                                  sampleTitle={item.title}
+                                  sampleUrl={item.sampleUrl}
+                                  sampleAvailable={true}
+                                  compact
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </section>
                 )}
 

@@ -28,3 +28,9 @@ Your Firestore database is locked down by strict security rules in `/firestore.r
 1. **Default-Deny:** Every unmatched database path is blocked.
 2. **Owner-Only Isolation:** Only your verified Google account (`request.auth.uid == userId`) can read or write your folders, packages, revisions, or favorites.
 3. **Immutable Snapshots:** Saved revision snapshots cannot be tampered with once created.
+
+## Where Audio Samples & Uploaded Clips Are Stored (IndexedDB Local Vault)
+- **Bundled CC0 WAV Library (157 samples):** Served directly as static assets from `/public/audio-samples/` so audio waveforms load instantly without consuming Firestore reads or storage quota.
+- **User-Uploaded Audio Clips & Missing Vocal Samples:** Stored locally inside your browser's **IndexedDB** database (supporting MP3, WAV, and OGG files up to 25 MB per clip at $0 cloud cost). Because IndexedDB is device-local, Firestore stays lightweight (&lt;80 KB per video JSON package) and never hits its 1 MB single-document limit.
+- **Scaling to Multi-Device Audio Sync:** For team or multi-device audio libraries, upload heavy WAV/MP4 stems to **Cloudflare R2** (10 GB free, $0 egress) and store only the CDN URL in Firestore.
+

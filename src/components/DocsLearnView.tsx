@@ -1,23 +1,32 @@
 import { useState } from 'react';
 import {
+  ArrowUpRight,
   BookOpen,
   Cloud,
   Cpu,
   FolderGit2,
   GraduationCap,
+  Headphones,
   Layers,
   Workflow,
 } from 'lucide-react';
 import studioBuilderDiagramImg from '../assets/images/studio_builder_diagram_1797742431478.jpg';
 import cinemaLockerStudyImg from '../assets/images/cinema_locker_study_1797742433061.jpg';
 import { STUDIO_PLATES } from '../data/cinemaVisuals';
+import type { AudioLibraryTab } from '../types/audioLibrary';
+import { AudioVisualImage } from './audio/AudioVisualImage';
 
 type DocChapter =
   | 'studio_builder'
   | 'what_is_product'
   | 'features_workflows'
   | 'cloud_vs_github'
-  | 'student_glossary';
+  | 'student_glossary'
+  | 'audio_design_library';
+
+interface DocsLearnViewProps {
+  onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
+}
 
 const CHAPTERS: Array<{
   id: DocChapter;
@@ -61,9 +70,16 @@ const CHAPTERS: Array<{
     subtitle: 'Every buzzword decoded in plain English',
     icon: GraduationCap,
   },
+  {
+    id: 'audio_design_library',
+    number: '06',
+    title: 'Audio Design Library & Sound Mixing',
+    subtitle: '169 references, Used in This Video, 6-Layer Studio',
+    icon: Headphones,
+  },
 ];
 
-export function DocsLearnView() {
+export function DocsLearnView({ onOpenAudioLibrary }: DocsLearnViewProps) {
   const [chapter, setChapter] = useState<DocChapter>('studio_builder');
 
   return (
@@ -251,9 +267,9 @@ export function DocsLearnView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div className="rounded-lg bg-[#090e1a] border border-slate-800 p-3">
                       <p className="font-mono text-[10px] text-sky-400">LAYER 1 · CLIENT SPA</p>
-                      <p className="font-semibold text-slate-100 mt-1">React 19 + Canvas + Web Audio</p>
+                      <p className="font-semibold text-slate-100 mt-1">React 19 + HTML5 Audio + Canvas</p>
                       <p className="text-slate-400 mt-1 leading-relaxed">
-                        Renders filmstrip timeline, grabs keyframes locally on Canvas, and synthesizes sound samples with zero server load.
+                        Renders filmstrip timeline, plays bundled CC0 WAV audio waveforms, grabs keyframes locally on Canvas, and runs the 6-layer mixing studio with zero server load.
                       </p>
                     </div>
                     <div className="rounded-lg bg-[#090e1a] border border-slate-800 p-3">
@@ -272,9 +288,9 @@ export function DocsLearnView() {
                     </div>
                     <div className="rounded-lg bg-[#090e1a] border border-slate-800 p-3">
                       <p className="font-mono text-[10px] text-emerald-400">LAYER 4 · STORAGE TIER</p>
-                      <p className="font-semibold text-slate-100 mt-1">Firestore + R2 / GitHub</p>
+                      <p className="font-semibold text-slate-100 mt-1">Firestore + IndexedDB + R2</p>
                       <p className="text-slate-400 mt-1 leading-relaxed">
-                        Firestore stores fast JSON metadata (&lt;80 KB/video); YouTube streams clips (0 KB); GitHub/R2 archives heavy backups.
+                        Firestore syncs JSON metadata (&lt;80 KB/video); browser IndexedDB stores uploaded audio clips locally (0 cloud cost); R2/GitHub archive backups.
                       </p>
                     </div>
                   </div>
@@ -377,7 +393,7 @@ export function DocsLearnView() {
                   },
                   {
                     title: 'Generator Syntax Converter',
-                    desc: 'Reformat any shot automatically for Seedance 2.0, Google Veo, Kling, or Runway Gen-4—with optional Style Guide locks merged in.',
+                    desc: 'Reformat any shot automatically for Google Flow Omni, Seedance 2.5, Muse 2, Happywon, Maggi, Veo, Kling, or Runway Gen-4—with optional Style Guide locks merged in.',
                   },
                   {
                     title: 'Production Status & Revision Snapshots',
@@ -385,11 +401,19 @@ export function DocsLearnView() {
                   },
                   {
                     title: 'Favorites Vault',
-                    desc: 'Star standout prompts, camera moves, or lighting setups to build your own reusable director cheat-sheet across projects.',
+                    desc: 'Star standout prompts, camera moves, lighting setups, or audio cues to build your own reusable director cheat-sheet across projects.',
                   },
                   {
                     title: 'Cinematography Learning Studio',
                     desc: 'Learn shot sizes, angles, movements, lighting, and lenses visually—then inspect which ones appear in your active video with clickable shot links.',
+                  },
+                  {
+                    title: 'Audio Design Library & Video Sound Audit',
+                    desc: 'Explore 169 cinematic sound references across 11 categories, inspect Used in This Video to see auto-detected sound cues per shot, test the 6-Layer Temple Mixing Studio, and copy AI audio prompts for ElevenLabs, Suno, Udio, Stable Audio, or Flow Omni.',
+                  },
+                  {
+                    title: 'Visual Prompt Builder',
+                    desc: 'Assemble structured beginner-friendly prompts by clicking visual cards for camera, lighting, motion, style, and sound—zero memorization needed.',
                   },
                 ].map((f) => (
                   <div
@@ -523,9 +547,15 @@ export function DocsLearnView() {
                         <td className="py-2.5 text-slate-400">Requires public/unlisted YouTube URL</td>
                       </tr>
                       <tr>
+                        <td className="py-2.5 pr-3 font-semibold text-violet-300">Browser IndexedDB (Local Audio Vault)</td>
+                        <td className="py-2.5 pr-3 font-mono text-emerald-300">Device-local · 100% Free ($0)</td>
+                        <td className="py-2.5 pr-3">Uploaded MP3/WAV/OGG samples, missing vocal takes, &amp; Personal Audio Assets (up to 25 MB/clip)</td>
+                        <td className="py-2.5 text-slate-400">Stored privately in this browser — export or back up to R2 for cross-device sync</td>
+                      </tr>
+                      <tr>
                         <td className="py-2.5 pr-3 font-semibold text-slate-200">GitHub Repository</td>
                         <td className="py-2.5 pr-3 font-mono text-slate-300">~1 GB soft repo cap</td>
-                        <td className="py-2.5 pr-3">Source code, <code>README.md</code>, &amp; JSON text bundles</td>
+                        <td className="py-2.5 pr-3">Source code, <code>README.md</code>, compact CC0 WAV samples, &amp; JSON text bundles</td>
                         <td className="py-2.5 text-rose-300">Blocks files &gt;100 MB — never commit raw MP4s</td>
                       </tr>
                     </tbody>
@@ -624,8 +654,14 @@ export function DocsLearnView() {
                   {
                     term: 'Web Audio API & HTML5 Canvas',
                     role: 'Zero-Cost Browser Media Studio',
-                    what: 'Built-in browser APIs for synthesizing live sound previews (jazz, chimes, foley) and grabbing JPG keyframes from local MP4 clips.',
+                    what: 'Built-in browser APIs for synthesizing live cinematography sound previews and grabbing JPG keyframes from local MP4 clips.',
                     why: 'Works 100% offline inside your browser—zero cloud upload wait, zero storage fees, and zero paid API key required!',
+                  },
+                  {
+                    term: 'HTML5 <audio> + IndexedDB Vault',
+                    role: 'Genuine WAV Playback & Local Audio Storage',
+                    what: 'Plays 157 bundled CC0 PCM WAV clips with synchronized interactive waveforms and stores your uploaded MP3/WAV/OGG audio files inside the browser IndexedDB database.',
+                    why: 'Keeps heavy audio files out of Firestore (avoiding the 1 MB document limit) while giving instant click-to-seek playback and 6-layer multi-track mixing.',
                   },
                 ].map((row) => (
                   <div
@@ -646,6 +682,243 @@ export function DocsLearnView() {
                     </div>
                   </div>
                 ))}
+              </div>
+            </>
+          )}
+
+          {chapter === 'audio_design_library' && (
+            <>
+              <header className="border-b border-slate-800/90 pb-5 space-y-3">
+                <p className="font-mono text-xs text-amber-400">CHAPTER 06 · SOUND STUDIO HANDBOOK</p>
+                <h1 className="mt-1 text-2xl font-semibold text-slate-100 tracking-normal">
+                  Audio Design Library &amp; Cinematic Sound Mixing
+                </h1>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  Sound carries half of a film&apos;s emotion—a great shot with flat audio feels
+                  unfinished, while layered ambience, crisp foley, and controlled reverb instantly
+                  make AI-generated clips feel theatrical. The{' '}
+                  <strong className="text-slate-200">Audio Design Library</strong> is a complete
+                  beginner-to-pro cinema sound workstation built directly into ShotScript Studio.
+                </p>
+
+                {onOpenAudioLibrary && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAudioLibrary('in_this_video')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors"
+                    >
+                      Open Used in This Video Audit
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAudioLibrary('layering')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-xs transition-colors"
+                    >
+                      Open 6-Layer Mixing Studio
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAudioLibrary('overview')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-medium text-xs transition-colors"
+                    >
+                      Browse All 11 Categories
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </header>
+
+              {/* Visual 3-Plate Showcase */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    visual: {
+                      plate: 'score_quad' as const,
+                      quadrant: 'tl' as const,
+                      alt: 'Orchestral strings and cinematic film score studio',
+                    },
+                    tag: '11 CATEGORIES · 169 REFERENCES',
+                    title: 'Visual Audio Encyclopedia',
+                    desc: 'Score, Cinematic SFX, Foley, Ambience, Voice, Horror, Spiritual/Divine, Transitions, Processing, Dynamics, and Spatial Audio.',
+                  },
+                  {
+                    visual: {
+                      plate: 'spiritual_horror_quad' as const,
+                      quadrant: 'tr' as const,
+                      alt: 'Ancient stone temple corridor illuminated by oil lamps for 6-layer sound design',
+                    },
+                    tag: '6-LAYER MIXING STUDIO',
+                    title: 'Interactive Temple Scene Mixer',
+                    desc: 'Play, mute, solo, and balance 6 synchronized cinema layers in real time to hear how Dialogue, Foley, Ambience, SFX, Score, and Reverb blend.',
+                  },
+                  {
+                    visual: {
+                      plate: 'mixing_spatial_quad' as const,
+                      quadrant: 'tl' as const,
+                      alt: 'Cinema dubbing mixing console with faders and meters',
+                    },
+                    tag: 'USED IN THIS VIDEO AUDIT',
+                    title: 'Automatic Film Sound Breakdown',
+                    desc: 'Scans every shot in your active video package, maps detected cues to reference cards, and lets you click S01–S55 chips to jump straight to that shot.',
+                  },
+                ].map((card) => (
+                  <div
+                    key={card.title}
+                    className="rounded-xl bg-[#111827] border border-slate-800/90 overflow-hidden flex flex-col"
+                  >
+                    <div className="aspect-[16/10] w-full bg-slate-950 overflow-hidden">
+                      <AudioVisualImage visual={card.visual} className="w-full h-full" />
+                    </div>
+                    <div className="p-3.5 space-y-1.5 flex-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-amber-400">
+                        {card.tag}
+                      </p>
+                      <h2 className="text-sm font-semibold text-slate-100">{card.title}</h2>
+                      <p className="text-xs text-slate-400 leading-relaxed">{card.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 8 Workspace Tabs Guide */}
+              <div className="rounded-xl bg-[#111827] border border-slate-800/90 p-5 space-y-3">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-amber-400">
+                    WORKSPACE MAP · 8 TABS
+                  </p>
+                  <h2 className="text-base font-semibold text-slate-100 mt-0.5">
+                    What Each Tab Inside Audio Design Library Does
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {[
+                    {
+                      name: '1. Categories (11)',
+                      desc: 'Visual overview cards for every cinema sound family—from Music & Film Score to Spatial Audio—with instant drill-down into Audio Explorer.',
+                    },
+                    {
+                      name: '2. Used in This Video (Auto-Detected)',
+                      desc: 'Mirrors Cinematography’s video audit: detects sound techniques across every shot in the active video package plus manually attached cues, with clickable S01 ↗ shot links.',
+                    },
+                    {
+                      name: '3. Audio Explorer (169)',
+                      desc: 'Searchable, filterable grid by category, mood, intensity, sample status, and favorites. Play waveforms, copy AI prompts, or attach any sound directly to a shot.',
+                    },
+                    {
+                      name: '4. Terminology',
+                      desc: 'Beginner-friendly sound dictionary decoding risers, braams, room tone, L-cuts, J-cuts, ducking, compression, binaural audio, and Foley.',
+                    },
+                    {
+                      name: '5. Prompt Library (30+)',
+                      desc: 'Production-ready prompts with negative/avoid tags, tempo, layering tips, and tool guidance for ElevenLabs, Stable Audio, Suno, Udio, and Google Flow Omni.',
+                    },
+                    {
+                      name: '6. Scene Mapping (9 Genres)',
+                      desc: 'Genre blueprints (Emotional, Suspense, Horror, Action, Devotional, Historical, Romantic, Nature, Documentary) showing exact Score + Foley + Ambience combinations.',
+                    },
+                    {
+                      name: '7. Layering & Mixing Studio',
+                      desc: 'Interactive 6-track cinema mixer with Master Play/Stop, solo/mute toggles, volume sliders, preset mixes, and mixing lessons.',
+                    },
+                    {
+                      name: '8. My Audio Assets',
+                      desc: 'Upload and organize your own MP3, WAV, or OGG recordings into the browser’s IndexedDB Local Vault, tag them, favorite them, and attach them to shots.',
+                    },
+                  ].map((tab) => (
+                    <div
+                      key={tab.name}
+                      className="rounded-lg bg-[#090e1a] border border-slate-800 p-3 space-y-1"
+                    >
+                      <p className="font-semibold text-slate-100">{tab.name}</p>
+                      <p className="text-slate-400 leading-relaxed">{tab.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 6-Layer Cinema Sound Stack */}
+              <div className="rounded-xl bg-[#111827] border border-slate-800/90 p-5 space-y-3">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-teal-400">
+                    PRO FILM MIXING RULE OF THUMB
+                  </p>
+                  <h2 className="text-base font-semibold text-slate-100 mt-0.5">
+                    The 6-Layer Cinema Sound Stack (Target dB Levels)
+                  </h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400">
+                        <th className="py-2 pr-3">Layer</th>
+                        <th className="py-2 pr-3">Target Level</th>
+                        <th className="py-2 pr-3">Cinema Purpose</th>
+                        <th className="py-2">Example in Temple Scene</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70 text-slate-300">
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-sky-300">1. Dialogue / Voice</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-12 dB</td>
+                        <td className="py-2 pr-3">Story clarity — sits cleanly on top of the mix</td>
+                        <td className="py-2 text-slate-400">Whispered prayer or narration</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-amber-300">2. Sound Effects (SFX)</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-14 dB</td>
+                        <td className="py-2 pr-3">Dramatic accents, hits, chimes &amp; reveals</td>
+                        <td className="py-2 text-slate-400">Brass temple bell strike + crystalline chime</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-emerald-300">3. Foley</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-18 dB</td>
+                        <td className="py-2 pr-3">Physical realism synced to hands, feet &amp; props</td>
+                        <td className="py-2 text-slate-400">Bare footsteps on stone &amp; cloth rustle</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-violet-300">4. Background Score</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-24 dB</td>
+                        <td className="py-2 pr-3">Emotional glue; ducks slightly under speech</td>
+                        <td className="py-2 text-slate-400">Warm tanpura &amp; soft string drone</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-rose-300">5. Spatial Reverb / Tail</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-26 dB</td>
+                        <td className="py-2 pr-3">Places all dry sounds inside the same physical room</td>
+                        <td className="py-2 text-slate-400">Vast stone hall decay &amp; stereo shimmer</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-teal-300">6. Room Tone / Ambience</td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">-28 dB</td>
+                        <td className="py-2 pr-3">Continuous floor so edits never drop to dead silence</td>
+                        <td className="py-2 text-slate-400">Night breeze &amp; distant temple hall air</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Honest Sample Coverage & Local IndexedDB Explanation */}
+              <div className="rounded-xl bg-[#0F172A] border border-amber-500/30 p-5 space-y-2.5 text-xs">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-amber-400">
+                  HONEST AUDIO COVERAGE · ZERO FAKE PLACEHOLDERS
+                </p>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  157 Bundled CC0 WAV Samples + 12 Upload-Ready Vocal Takes
+                </h2>
+                <p className="text-slate-300 leading-relaxed">
+                  ShotScript Studio ships <strong className="text-slate-100">157 real playable PCM WAV samples</strong>{' '}
+                  across Score, SFX, Foley, Ambience, Horror, Spiritual, Transitions, Processing, Dynamics, and Spatial Audio.
+                  Because genuine human acting performances (such as Whispering, Shouting, Crying, or Narration) should never be
+                  faked with synthetic beeps, those <strong className="text-slate-100">12 vocal reference cards</strong> are
+                  transparently labeled <code className="font-mono text-amber-300">Sample not added</code> with a one-click{' '}
+                  <strong className="text-slate-100">Upload Sample</strong> button. Any MP3, WAV, or OGG file you upload is
+                  saved immediately in your browser&apos;s <strong className="text-slate-100">IndexedDB Local Audio Vault</strong>{' '}
+                  so it stays playable across reloads at $0 cloud cost.
+                </p>
               </div>
             </>
           )}

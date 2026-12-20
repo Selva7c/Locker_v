@@ -56,6 +56,9 @@ import { DocsLearnView } from './components/DocsLearnView';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { StudioChatDrawer } from './components/StudioChatDrawer';
 import { PromptBuilderView } from './components/PromptBuilderView';
+import { AudioDesignLibraryView } from './components/audio/AudioDesignLibraryView';
+import { attachAudioToShotPatch } from './utils/audioLibraryLogic';
+import type { AudioLibraryTab, ShotAudioAttachment } from './types/audioLibrary';
 
 const STORAGE_PACKAGES_KEY = 'shotscript-studio-packages-v2';
 const LEGACY_PACKAGES_KEY = 'shotscript-studio-packages-v1';
@@ -132,6 +135,7 @@ const VIEW_LABELS: Record<StudioView, string> = {
   style_guide: 'Style Guide',
   stitch: 'Stitch Notes',
   cinematography: 'Cinematography Guide',
+  audio_library: 'Audio Design Library',
   prompt_builder: 'Visual Prompt Builder',
   favorites: 'Favorites Vault',
   json: 'JSON Import / Export',
@@ -151,6 +155,7 @@ export default function App() {
   );
   const [activeFolderFilter, setActiveFolderFilter] = useState<string>('all');
   const [activeView, setActiveView] = useState<StudioView>('shots');
+  const [audioLibraryTab, setAudioLibraryTab] = useState<AudioLibraryTab>('overview');
   const [selectedShotNumber, setSelectedShotNumber] = useState<number>(1);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('structured');
   const [filter, setFilter] = useState<ShotFilterState>({
@@ -771,6 +776,27 @@ export default function App() {
     }
   };
 
+  const handleOpenAudioLibrary = (tab: AudioLibraryTab = 'overview') => {
+    setAudioLibraryTab(tab);
+    setActiveView('audio_library');
+  };
+
+  const handleAttachAudioToActiveShot = (
+    attachment: Omit<ShotAudioAttachment, 'id' | 'attachedAt'>,
+  ) => {
+    const targetShot =
+      activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
+      activePackage.shots[0];
+    if (!targetShot) {
+      showToast('No active shot available to attach audio.');
+      return;
+    }
+    handleUpdateShot(targetShot.shot_number, attachAudioToShotPatch(targetShot, attachment));
+    showToast(
+      `Attached "${attachment.title}" to Shot ${String(targetShot.shot_number).padStart(2, '0')}.`,
+    );
+  };
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0B1120] text-slate-100">
       <Sidebar
@@ -881,6 +907,7 @@ export default function App() {
               onCreateRevision={handleCreateRevision}
               onRestoreRevision={handleRestoreRevision}
               onDeleteRevision={handleDeleteRevision}
+              onOpenAudioLibrary={handleOpenAudioLibrary}
             />
           )}
 
@@ -892,6 +919,7 @@ export default function App() {
               styleGuide={activePackage.style_guide}
               onUpdateStyleGuide={handleUpdateStyleGuide}
               onSaveFavorite={handleSaveFavorite}
+              onOpenAudioLibrary={handleOpenAudioLibrary}
             />
           )}
 
@@ -906,6 +934,23 @@ export default function App() {
 
           {activeView === 'cinematography' && (
             <CinematographyGuideView pkg={activePackage} onJumpToShot={handleJumpToShot} />
+          )}
+
+          {activeView === 'audio_library' && (
+            <AudioDesignLibraryView
+              activePackage={activePackage}
+              activeShot={
+                activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
+                activePackage.shots[0]
+              }
+              copiedKey={copiedKey}
+              initialTab={audioLibraryTab}
+              onCopyText={handleCopyText}
+              onSaveFavorite={handleSaveFavorite}
+              onAttachAudioToActiveShot={handleAttachAudioToActiveShot}
+              onJumpToShot={handleJumpToShot}
+              onNotify={showToast}
+            />
           )}
 
           {activeView === 'prompt_builder' && (
@@ -930,6 +975,7 @@ export default function App() {
                 );
               }}
               onSaveFavorite={handleSaveFavorite}
+              onOpenAudioLibrary={handleOpenAudioLibrary}
             />
           )}
 
@@ -962,7 +1008,9 @@ export default function App() {
             <AnalyzeVideoView folders={folders} onPackageCreated={handlePackageCreated} />
           )}
 
-          {activeView === 'docs' && <DocsLearnView />}
+          {activeView === 'docs' && (
+            <DocsLearnView onOpenAudioLibrary={handleOpenAudioLibrary} />
+          )}
         </main>
       </div>
 
