@@ -55,6 +55,8 @@ import { AudioSceneMappingView } from './AudioSceneMappingView';
 import { AudioLayeringWorkspace } from './AudioLayeringWorkspace';
 import { PersonalAudioAssetsView } from './PersonalAudioAssetsView';
 import { AudioInThisVideoView } from './AudioInThisVideoView';
+import { DimensionUsedInVideoPanel } from '../libraries/DimensionUsedInVideoPanel';
+import type { FindingCorrection, VideoAnalysisPackage } from '../../types/studioEcosystem';
 
 const STORAGE_AUDIO_FAV_REFS = 'shotscript-audio-fav-refs-v1';
 const STORAGE_AUDIO_FAV_PROMPTS = 'shotscript-audio-fav-prompts-v1';
@@ -62,9 +64,13 @@ const STORAGE_AUDIO_RECENT = 'shotscript-audio-recent-v1';
 
 interface AudioDesignLibraryViewProps {
   activePackage: ShotPackage;
+  allPackages?: ShotPackage[];
+  unifiedAnalysis?: VideoAnalysisPackage;
   activeShot?: ShotItem;
   copiedKey: string | null;
   initialTab?: AudioLibraryTab;
+  onSelectPackage?: (packageId: string) => void;
+  onSaveFindingCorrection?: (videoId: string, correction: FindingCorrection) => void;
   onCopyText: (key: string, text: string, label: string) => void;
   onSaveFavorite: (snippet: Omit<FavoriteSnippet, 'id' | 'created_at'>) => void;
   onAttachAudioToActiveShot: (attachment: Omit<ShotAudioAttachment, 'id' | 'attachedAt'>) => void;
@@ -85,9 +91,13 @@ function loadStringArray(key: string): string[] {
 
 export function AudioDesignLibraryView({
   activePackage,
+  allPackages,
+  unifiedAnalysis,
   activeShot,
   copiedKey,
   initialTab = 'overview',
+  onSelectPackage,
+  onSaveFindingCorrection,
   onCopyText,
   onSaveFavorite,
   onAttachAudioToActiveShot,
@@ -590,23 +600,46 @@ export function AudioDesignLibraryView({
           </div>
         )}
 
-        {/* TAB 2: USED IN THIS VIDEO (AUTO-DETECTED AUDIO AUDIT) */}
+        {/* TAB 2: USED IN THIS VIDEO (UNIFIED AUDIO FINDINGS + AUTO-DETECTED AUDIT) */}
         {activeTab === 'in_this_video' && (
-          <AudioInThisVideoView
-            pkg={activePackage}
-            categories={AUDIO_CATEGORIES}
-            detected={detectedInVideo}
-            copiedKey={copiedKey}
-            uploadedOverrides={uploadedOverrides}
-            uploadedUrls={uploadedUrls}
-            onJumpToShot={onJumpToShot}
-            onOpenDetail={handleOpenDetail}
-            onCopyPrompt={(item) =>
-              onCopyText(`audio-ref-${item.id}`, item.aiPrompt, `${item.name} prompt`)
-            }
-            onUploadSample={handleUploadSample}
-            onRemoveUpload={handleRemoveUpload}
-          />
+          <div className="space-y-6">
+            {unifiedAnalysis && allPackages && onSelectPackage && onSaveFindingCorrection && (
+              <DimensionUsedInVideoPanel
+                dimension="audio"
+                dimensionLabel="Audio Design"
+                analysis={unifiedAnalysis}
+                allPackages={allPackages}
+                onSelectPackage={onSelectPackage}
+                onJumpToShot={onJumpToShot}
+                onOpenLearningRef={(refId) => {
+                  const found = AUDIO_REFERENCES.find((r) => r.id === refId);
+                  if (found) {
+                    handleOpenDetail(found);
+                  } else {
+                    setActiveTab('explorer');
+                  }
+                }}
+                onCopyText={onCopyText}
+                copiedKey={copiedKey}
+                onSaveFindingCorrection={onSaveFindingCorrection}
+              />
+            )}
+            <AudioInThisVideoView
+              pkg={activePackage}
+              categories={AUDIO_CATEGORIES}
+              detected={detectedInVideo}
+              copiedKey={copiedKey}
+              uploadedOverrides={uploadedOverrides}
+              uploadedUrls={uploadedUrls}
+              onJumpToShot={onJumpToShot}
+              onOpenDetail={handleOpenDetail}
+              onCopyPrompt={(item) =>
+                onCopyText(`audio-ref-${item.id}`, item.aiPrompt, `${item.name} prompt`)
+              }
+              onUploadSample={handleUploadSample}
+              onRemoveUpload={handleRemoveUpload}
+            />
+          </div>
         )}
 
         {/* TAB 3: INTERACTIVE AUDIO EXPLORER */}

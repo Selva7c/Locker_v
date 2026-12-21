@@ -276,15 +276,31 @@ export interface ShotFilterState {
 }
 
 export type StudioView =
+  // A. Film Analysis & Reverse Engineering
+  | 'analyze'
   | 'shots'
   | 'style_guide'
   | 'stitch'
+  // B. Filmmaking Knowledge Libraries
   | 'cinematography'
   | 'audio_library'
+  | 'lighting_library'
+  | 'color_grading_library'
+  | 'camera_movement_library'
+  | 'editing_library'
+  // C. Original Film Creation & Production
+  | 'story_studio'
+  | 'storyboard_studio'
+  | 'character_continuity_studio'
+  | 'production_planning_studio'
+  | 'ai_model_prompt_studio'
+  | 'film_assembly_studio'
+  // D. Assets, Projects & Learning
+  | 'asset_library'
   | 'prompt_builder'
   | 'favorites'
+  | 'project_management'
   | 'json'
-  | 'analyze'
   | 'docs';
 
 export type ChatLanguage = 'en' | 'ta' | 'ta-en';

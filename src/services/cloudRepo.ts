@@ -418,3 +418,99 @@ export async function deleteCloudFavorite(uid: string, favoriteId: string): Prom
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+// ============================================================================
+// DOMAIN 3 & ECOSYSTEM CLOUD PERSISTENCE (METADATA ONLY — NO LARGE BINARIES)
+// ============================================================================
+
+export async function saveCloudFilmProject(
+  uid: string,
+  project: { id: string; title: string; status: string; originalShots: unknown[] },
+): Promise<void> {
+  const projectId = safeDocId(project.id, 'proj');
+  const path = `users/${uid}/filmProjects/${projectId}`;
+  const payloadJson = JSON.stringify(project);
+  if (payloadJson.length > 445000) {
+    throw new Error('Film project JSON exceeds cloud size limit (445 KB).');
+  }
+  try {
+    await setDoc(doc(db, 'users', uid, 'filmProjects', projectId), {
+      id: projectId,
+      ownerId: uid,
+      title: project.title.slice(0, 200) || 'Untitled Film Project',
+      status: project.status || 'planned',
+      shotCount: project.originalShots.length,
+      payloadJson,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCloudFilmProject(uid: string, projectId: string): Promise<void> {
+  const safeId = safeDocId(projectId, 'proj');
+  const path = `users/${uid}/filmProjects/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'filmProjects', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudAssetMeta(
+  uid: string,
+  asset: { id: string; name: string; type: string },
+): Promise<void> {
+  const assetId = safeDocId(asset.id, 'ast');
+  const path = `users/${uid}/assets/${assetId}`;
+  const payloadJson = JSON.stringify(asset);
+  if (payloadJson.length > 24000) {
+    throw new Error('Asset metadata exceeds 24 KB limit.');
+  }
+  try {
+    await setDoc(doc(db, 'users', uid, 'assets', assetId), {
+      id: assetId,
+      ownerId: uid,
+      name: asset.name.slice(0, 240) || 'Asset',
+      type: asset.type,
+      payloadJson,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCloudAssetMeta(uid: string, assetId: string): Promise<void> {
+  const safeId = safeDocId(assetId, 'ast');
+  const path = `users/${uid}/assets/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'assets', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudVideoCorrections(
+  uid: string,
+  packageId: string,
+  correctionsForVideo: Record<string, unknown>,
+): Promise<void> {
+  const safePkgId = safeDocId(packageId, 'pkg');
+  const path = `users/${uid}/videoCorrections/${safePkgId}`;
+  const payloadJson = JSON.stringify(correctionsForVideo);
+  if (payloadJson.length > 115000) {
+    throw new Error('Corrections payload exceeds 115 KB limit.');
+  }
+  try {
+    await setDoc(doc(db, 'users', uid, 'videoCorrections', safePkgId), {
+      packageId: safePkgId,
+      ownerId: uid,
+      payloadJson,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}

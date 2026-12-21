@@ -12,6 +12,8 @@ import { validateYoutubeUrl } from '../utils/shotLogic';
 
 interface AnalyzeVideoViewProps {
   folders: RepoFolder[];
+  existingPackages?: ShotPackage[];
+  onSelectExistingPackage?: (packageId: string) => void;
   onPackageCreated: (pkg: ShotPackage) => void;
 }
 
@@ -34,6 +36,8 @@ function readFileAsBase64(file: File): Promise<string> {
 
 export function AnalyzeVideoView({
   folders,
+  existingPackages = [],
+  onSelectExistingPackage,
   onPackageCreated,
 }: AnalyzeVideoViewProps) {
   const [tab, setTab] = useState<InputTab>('youtube');
@@ -43,23 +47,48 @@ export function AnalyzeVideoView({
   const [targetSyntax, setTargetSyntax] = useState('Google Flow Omni multimodal prompt');
   const [mode, setMode] = useState('image-to-video (first-frame anchored) & text-to-video');
   const [loading, setLoading] = useState(false);
+  const [jobStage, setJobStage] = useState<string>('');
+  const [duplicatePkg, setDuplicatePkg] = useState<ShotPackage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const handleAnalyzeYoutube = async (e: React.FormEvent) => {
+  const handleCancelAnalysis = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setJobStage('');
+    setError('Analysis cancelled by user.');
+  };
+
+  const handleAnalyzeYoutube = async (e: React.FormEvent, bypassDuplicate = false) => {
     e.preventDefault();
     setError(null);
+    setDuplicatePkg(null);
     const check = validateYoutubeUrl(youtubeUrl);
     if (!check.valid) {
       setError(check.error ?? 'Enter a valid YouTube URL.');
       return;
     }
 
+    // Duplicate analysis prevention (saves AI tokens & preserves existing corrections)
+    if (!bypassDuplicate && check.normalizedUrl) {
+      const existing = existingPackages.find((p) => p.source_url === check.normalizedUrl);
+      if (existing) {
+        setDuplicatePkg(existing);
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
+    setJobStage('Validating YouTube link & requesting unified 6-dimension Gemini breakdown...');
     try {
       const res = await fetch('/api/analyze-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           youtubeUrl: check.normalizedUrl,
           folderId,
@@ -67,36 +96,58 @@ export function AnalyzeVideoView({
           mode,
         }),
       });
+      setJobStage('Parsing scenes, shots, continuity locks & evidence scores...');
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Video analysis failed.');
       }
       onPackageCreated(data.package as ShotPackage);
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return;
       setError(err instanceof Error ? err.message : 'Failed to analyze YouTube video.');
     } finally {
+      abortRef.current = null;
       setLoading(false);
+      setJobStage('');
     }
   };
 
-  const handleAnalyzeLocalFile = async (e: React.FormEvent) => {
+  const handleAnalyzeLocalFile = async (e: React.FormEvent, bypassDuplicate = false) => {
     e.preventDefault();
     setError(null);
+    setDuplicatePkg(null);
     if (!selectedFile) {
       setError('Choose an MP4, MOV, or WebM clip first.');
       return;
     }
     if (selectedFile.size > MAX_UPLOAD_BYTES) {
-      setError('Keep local clips under 20 MB for direct upload.');
+      setError(
+        'Direct clip upload is limited to 20 MB to avoid browser/JSON memory bloat. For larger files, store media in Asset Library / Firebase Storage or link a public YouTube URL.',
+      );
       return;
     }
 
+    const expectedSourceUrl = `local-file://${encodeURIComponent(selectedFile.name)}`;
+    if (!bypassDuplicate) {
+      const existing = existingPackages.find((p) => p.source_url === expectedSourceUrl);
+      if (existing) {
+        setDuplicatePkg(existing);
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
+    setJobStage('Encoding clip safely for backend Gemini analysis...');
     try {
       const dataBase64 = await readFileAsBase64(selectedFile);
+      if (controller.signal.aborted) return;
+      setJobStage('Running unified 6-dimension video analysis on backend...');
       const res = await fetch('/api/analyze-video-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           dataBase64,
           mimeType: selectedFile.type || 'video/mp4',
@@ -112,9 +163,12 @@ export function AnalyzeVideoView({
       }
       onPackageCreated(data.package as ShotPackage);
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return;
       setError(err instanceof Error ? err.message : 'Failed to analyze uploaded video.');
     } finally {
+      abortRef.current = null;
       setLoading(false);
+      setJobStage('');
     }
   };
 
@@ -302,6 +356,54 @@ export function AnalyzeVideoView({
               className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/70"
             />
           </div>
+
+          {duplicatePkg && (
+            <div className="rounded-md bg-amber-500/10 border border-amber-500/35 px-4 py-3 text-xs text-amber-200 space-y-2">
+              <p>
+                <strong>Already Analyzed:</strong> &ldquo;{duplicatePkg.title}&rdquo; (
+                {duplicatePkg.shots.length} shots) is already in your repository. Opening it reuses
+                the unified analysis package instantly without spending extra AI calls.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {onSelectExistingPackage && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectExistingPackage(duplicatePkg.id)}
+                    className="px-3 py-1 rounded bg-amber-500 text-slate-950 font-semibold"
+                  >
+                    Open Existing Package
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    tab === 'youtube'
+                      ? void handleAnalyzeYoutube(e, true)
+                      : void handleAnalyzeLocalFile(e, true)
+                  }
+                  className="px-3 py-1 rounded bg-slate-800 border border-slate-700 text-slate-200"
+                >
+                  Re-analyze Anyway
+                </button>
+              </div>
+            </div>
+          )}
+
+          {jobStage && (
+            <div className="rounded-md bg-sky-500/10 border border-sky-500/30 px-3.5 py-2.5 text-xs text-sky-200 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                <span>{jobStage}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleCancelAnalysis}
+                className="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-rose-300 hover:border-rose-400"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
 
           {error && (
             <div className="rounded-md bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2">

@@ -464,6 +464,9 @@ export function normalizeShotPackage(raw: unknown): ShotPackage | null {
           : undefined,
       keyframe_image_url:
         typeof s.keyframe_image_url === 'string' ? s.keyframe_image_url : undefined,
+      attached_audio: Array.isArray(s.attached_audio)
+        ? (s.attached_audio as ShotItem['attached_audio'])
+        : undefined,
     };
   });
 

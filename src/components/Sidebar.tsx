@@ -5,12 +5,14 @@ import {
   ChevronDown,
   ChevronRight,
   Clapperboard,
+  ClipboardList,
   Cloud,
   CloudOff,
   FileJson,
   Film,
   Flame,
   Folder,
+  FolderKanban,
   FolderPlus,
   GitMerge,
   Globe,
@@ -18,17 +20,25 @@ import {
   GripVertical,
   Headphones,
   ImagePlus,
+  Images,
   Layers,
+  Lightbulb,
   LogIn,
   LogOut,
+  Move,
   Music,
+  Package,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   Plus,
   PlusCircle,
   Rocket,
   RotateCcw,
+  Scissors,
   Search,
+  ShieldCheck,
   Sparkles,
   Star,
   Trash2,
@@ -363,23 +373,83 @@ export function Sidebar({
     });
   };
 
-  const navItems: Array<{
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    analysis: true,
+    libraries: true,
+    production: true,
+    assets: true,
+  });
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  type NavEntry = {
     id: StudioView;
     label: string;
     icon: typeof Film;
     count?: number;
+  };
+
+  const workspaceGroups: Array<{
+    id: string;
+    label: string;
+    accent: string;
+    items: NavEntry[];
   }> = [
-    { id: 'shots', label: 'Shot Breakdown', icon: Film, count: shotCount },
-    { id: 'style_guide', label: 'Style Guide', icon: Layers },
-    { id: 'stitch', label: 'Stitch Notes', icon: GitMerge, count: highRiskCount },
-    { id: 'cinematography', label: 'Cinematography', icon: Camera },
-    { id: 'audio_library', label: 'Audio Design Library', icon: Headphones },
-    { id: 'prompt_builder', label: 'Prompt Builder', icon: Wand2 },
-    { id: 'favorites', label: 'Favorites', icon: Star, count: favoritesCount },
-    { id: 'json', label: 'JSON & GitHub Export', icon: FileJson },
-    { id: 'analyze', label: 'Analyze Video', icon: PlusCircle },
-    { id: 'docs', label: 'Learn & Docs', icon: GraduationCap },
+    {
+      id: 'analysis',
+      label: 'A. Film Analysis',
+      accent: 'text-amber-400',
+      items: [
+        { id: 'analyze', label: 'Analyze New Video', icon: PlusCircle },
+        { id: 'shots', label: 'Shot Breakdown', icon: Film, count: shotCount },
+        { id: 'style_guide', label: 'Style Guide & Bible', icon: Layers },
+        { id: 'stitch', label: 'Stitch Notes', icon: GitMerge, count: highRiskCount },
+      ],
+    },
+    {
+      id: 'libraries',
+      label: 'B. Knowledge Libraries',
+      accent: 'text-sky-400',
+      items: [
+        { id: 'cinematography', label: 'Cinematography Guide', icon: Camera },
+        { id: 'audio_library', label: 'Audio Design Library', icon: Headphones },
+        { id: 'lighting_library', label: 'Lighting Design Library', icon: Lightbulb },
+        { id: 'color_grading_library', label: 'Color Grading Library', icon: Palette },
+        { id: 'camera_movement_library', label: 'Camera Movement Library', icon: Move },
+        { id: 'editing_library', label: 'Editing & Transitions', icon: Scissors },
+      ],
+    },
+    {
+      id: 'production',
+      label: 'C. Original Film Production',
+      accent: 'text-emerald-400',
+      items: [
+        { id: 'story_studio', label: 'Story Development', icon: PenTool },
+        { id: 'storyboard_studio', label: 'Storyboard & Previs', icon: Clapperboard },
+        { id: 'character_continuity_studio', label: 'Character & Continuity', icon: ShieldCheck },
+        { id: 'production_planning_studio', label: 'Production Planning', icon: ClipboardList },
+        { id: 'ai_model_prompt_studio', label: 'AI Model Prompt Studio', icon: Sparkles },
+        { id: 'film_assembly_studio', label: 'Film Assembly & Export', icon: Package },
+      ],
+    },
+    {
+      id: 'assets',
+      label: 'D. Assets, Projects & Docs',
+      accent: 'text-violet-400',
+      items: [
+        { id: 'asset_library', label: 'Visual Reference & Assets', icon: Images },
+        { id: 'prompt_builder', label: 'Visual Prompt Builder', icon: Wand2 },
+        { id: 'favorites', label: 'Favorites Vault', icon: Star, count: favoritesCount },
+        { id: 'project_management', label: 'Project Management', icon: FolderKanban },
+        { id: 'json', label: 'JSON Import / Export', icon: FileJson },
+        { id: 'docs', label: 'Learn & Docs (36 Ch)', icon: GraduationCap },
+      ],
+    },
   ];
+
+  const navItems: NavEntry[] = workspaceGroups.flatMap((g) => g.items);
 
   const parentFolderName = creatingParentId
     ? folders.find((f) => f.id === creatingParentId)?.name
@@ -398,7 +468,7 @@ export function Sidebar({
               ShotScript Studio
             </p>
             <p className="text-[11px] text-slate-400 mt-1 leading-none truncate">
-              Visual AI Film Repo
+              AI Film Learning &amp; Production
             </p>
           </div>
         </div>
@@ -441,50 +511,68 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Scrollable middle: Workspace Nav + Nested Folders + Visual Video Packages */}
-      <div className="flex-1 min-h-0 overflow-y-auto studio-scroll px-3 py-2 space-y-5">
-        {/* Studio Views */}
-        <div>
-          <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-            Studio Workspace
-          </p>
-          <nav className="space-y-0.5" aria-label="Studio workspace views">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeView === item.id;
-              return (
+      {/* Scrollable middle: 4 Expandable Workspaces + Nested Folders + Visual Video Packages */}
+      <div className="flex-1 min-h-0 overflow-y-auto studio-scroll px-3 py-2 space-y-4">
+        {/* 4 Expandable Workspace Groups */}
+        <nav className="space-y-3" aria-label="Studio workspace views">
+          {workspaceGroups.map((group) => {
+            const isOpen = openGroups[group.id] ?? true;
+            return (
+              <div key={group.id} className="space-y-0.5">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => {
-                    onSelectView(item.id);
-                    onCloseMobile();
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-slate-800/90 text-amber-300'
-                      : 'text-slate-300 hover:bg-slate-800/45 hover:text-slate-100'
-                  }`}
+                  onClick={() => toggleGroup(group.id)}
+                  className="w-full px-2 py-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 hover:text-slate-200 transition-colors"
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        active ? 'text-amber-400' : 'text-slate-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {typeof item.count === 'number' && item.count > 0 && (
-                    <span className="font-mono text-[11px] tabular-nums text-slate-400 shrink-0">
-                      {item.count}
-                    </span>
+                  <span className={group.accent}>{group.label}</span>
+                  {isOpen ? (
+                    <ChevronDown className="h-3 w-3 text-slate-500" />
+                  ) : (
+                    <ChevronRight className="h-3 w-3 text-slate-500" />
                   )}
                 </button>
-              );
-            })}
-          </nav>
-        </div>
+                {isOpen && (
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = activeView === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectView(item.id);
+                            onCloseMobile();
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-slate-800/90 text-amber-300'
+                              : 'text-slate-300 hover:bg-slate-800/45 hover:text-slate-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                active ? 'text-amber-400' : 'text-slate-400'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {typeof item.count === 'number' && item.count > 0 && (
+                            <span className="font-mono text-[11px] tabular-nums text-slate-400 shrink-0">
+                              {item.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
 
         {/* Nested Repository Folders (Drag & Drop + Icons + Subfolders) */}
         <div>

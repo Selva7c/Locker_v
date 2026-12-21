@@ -21,12 +21,14 @@ import type {
   ShotPackage,
   StudioView,
 } from '../types/shotPackage';
+import type { FilmProject } from '../types/studioEcosystem';
 import { searchShotsForAiDirector } from '../utils/shotLogic';
 import { speakStudioVoice, stopAllStudioAudio } from '../utils/audioSynth';
 
 interface StudioChatDrawerProps {
   allPackages: ShotPackage[];
   activePackage: ShotPackage;
+  activeFilmProject?: FilmProject;
   activeView: StudioView;
   selectedShot: ShotItem | undefined;
   onJumpToPackageShot: (packageId: string, shotNumber: number) => void;
@@ -35,22 +37,22 @@ interface StudioChatDrawerProps {
 
 const STARTER_BY_LANG: Record<ChatLanguage, string[]> = {
   en: [
-    'Find the best dramatic close-up or locker reveal shots across all my videos',
-    'Rewrite this shot prompt for Google Flow Omni + ElevenLabs SFX',
-    'Explain this shot lens, lighting & camera move for a beginner',
-    'Which shots have high continuity risk across my library?',
+    'Explain the lighting, camera angle & framing used in this shot',
+    'Find all low-angle or high-risk continuity shots in this video',
+    'Help me recreate this shot cleanly using Google Veo',
+    'Suggest improvements for my original film storyboard & screenplay',
   ],
   ta: [
     'இந்த ஷாட்ல இருக்க கேமரா, லைட்டிங் பத்தி எளிமையா சொல்லுங்க',
-    'என் எல்லா வீடியோஸ்லயும் best lighting & close-up shots தேடி சொல்லுங்க',
-    'இந்த ஷாட்டை Google Flow Omni-க்கு ஏத்த மாதிரி prompt எழுதி கொடுங்க',
-    'ElevenLabs-ல இந்த சீனுக்கு என்ன SFX & voice prompt போடலாம்?',
+    'இந்த வீடியோவில் low-angle மற்றும் continuity risk ஷாட்களை காட்டுங்க',
+    'இந்த ஷாட்டை Google Veo & Flow-க்கு ஏத்த மாதிரி prompt எழுதி கொடுங்க',
+    'என் original கதை மற்றும் திரைக்கதையை மேம்படுத்த ideas கொடுங்க',
   ],
   'ta-en': [
     'Indha shot oda camera angle & lighting beginner style-la explain pannunga',
-    'Ennoda ella videos-layum best dramatic shots search panni suggest pannunga',
-    'Indha shot-ku Google Flow Omni + Seedance 2.5 prompt ready panni kudunga',
-    'Indha scene-ku ElevenLabs SFX & dialogue tone epdi set panradhu?',
+    'Indha video-la irukira audio layers & transitions explain pannunga',
+    'Indha shot-ku Google Veo + Flow prompt ready panni kudunga',
+    'Ennoda original screenplay & storyboard continuity check pannunga',
   ],
 };
 
@@ -74,6 +76,7 @@ interface BrowserSpeechRecognition {
 export function StudioChatDrawer({
   allPackages,
   activePackage,
+  activeFilmProject,
   activeView,
   selectedShot,
   onJumpToPackageShot,
@@ -92,7 +95,7 @@ export function StudioChatDrawer({
       id: 'welcome-coach',
       role: 'assistant',
       language: 'en',
-      text: 'Vanakkam & Hi! I am your AI Film Director Coach. I can search across ALL videos in your library, suggest matching shots, explain lighting/lenses/audio in English, தமிழ், or Tanglish, and write ready-to-use prompts for Flow Omni, Seedance 2.5, Muse 2, Happywon, Maggi & ElevenLabs.',
+      text: 'Vanakkam & Hi! I am your project-aware AI Film Director. I stay scoped to your active reference video and original film project (and only compare across other videos when you ask). Ask me in English, தமிழ், or Tanglish!',
       timestamp: new Date().toISOString(),
     },
   ]);
@@ -199,15 +202,13 @@ export function StudioChatDrawer({
     setInput('');
     setLoading(true);
 
-    // Search across ALL uploaded videos in the repository for relevant shot hits
-    const matchedShots = searchShotsForAiDirector(allPackages, trimmed, 6);
-    const repositoryVideos = allPackages.map((p) => ({
-      id: p.id,
-      title: p.title,
-      shotCount: p.shots.length,
-      runtime: p.total_runtime_label,
-      look: p.style_guide.visual_medium_and_render_look.slice(0, 120),
-    }));
+    // Strictly respect selected video context unless user explicitly asks for cross-video comparison
+    const crossVideoComparisonRequested =
+      /\b(compare|all videos|other video|across videos|across my library|every video)\b|எல்லா வீடியோ/i.test(
+        trimmed,
+      );
+    const searchPool = crossVideoComparisonRequested ? allPackages : [activePackage];
+    const matchedShots = searchShotsForAiDirector(searchPool, trimmed, 6);
 
     try {
       const res = await fetch('/api/studio-chat', {
@@ -220,6 +221,7 @@ export function StudioChatDrawer({
           context: {
             videoTitle: activePackage.title,
             activeView,
+            crossVideoComparisonRequested,
             selectedShot: selectedShot
               ? {
                   shot_number: selectedShot.shot_number,
@@ -232,7 +234,16 @@ export function StudioChatDrawer({
                 }
               : null,
             styleGuideSummary: `${activePackage.style_guide.visual_medium_and_render_look} | Lighting: ${activePackage.style_guide.lighting_rig_and_key_direction} | Audio: ${activePackage.style_guide.audio_score_sfx_baseline}`,
-            repositoryVideos,
+            activeFilmProject: activeFilmProject
+              ? {
+                  title: activeFilmProject.title,
+                  genre: activeFilmProject.story.genre,
+                  logline: activeFilmProject.story.logline.slice(0, 260),
+                  sceneCount: activeFilmProject.story.scenes.length,
+                  shotCount: activeFilmProject.originalShots.length,
+                  characters: activeFilmProject.characters.map((c) => c.name),
+                }
+              : null,
             matchedShots,
           },
         }),

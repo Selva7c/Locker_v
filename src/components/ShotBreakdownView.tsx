@@ -59,6 +59,12 @@ import {
 import { AudioSamplePlayer } from './audio/AudioSamplePlayer';
 import { removeAudioFromShotPatch } from '../utils/audioLibraryLogic';
 import type { AudioLibraryTab } from '../types/audioLibrary';
+import type { StudioView } from '../types/shotPackage';
+import {
+  FILMMAKING_DIMENSIONS,
+  type FilmmakingDimension,
+  type VideoAnalysisPackage,
+} from '../types/studioEcosystem';
 
 interface ShotBreakdownViewProps {
   pkg: ShotPackage;
@@ -67,6 +73,7 @@ interface ShotBreakdownViewProps {
   selectedShotNumber: number;
   copiedKey: string | null;
   revisions: PackageRevision[];
+  unifiedAnalysis?: VideoAnalysisPackage;
   onChangeFilter: (next: ShotFilterState) => void;
   onSelectShot: (shotNumber: number) => void;
   onUpdateShot: (shotNumber: number, patch: Partial<ShotItem>) => void;
@@ -77,7 +84,17 @@ interface ShotBreakdownViewProps {
   onRestoreRevision: (revision: PackageRevision) => void;
   onDeleteRevision: (revisionId: string) => void;
   onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
+  onNavigateView?: (view: StudioView) => void;
 }
+
+const DIMENSION_TO_VIEW: Record<FilmmakingDimension, StudioView> = {
+  cinematography: 'cinematography',
+  audio: 'audio_library',
+  lighting: 'lighting_library',
+  color_grading: 'color_grading_library',
+  camera_movement: 'camera_movement_library',
+  editing: 'editing_library',
+};
 
 const STATUS_META: Record<ShotStatus, { label: string; dot: string; text: string }> = {
   draft: { label: 'Draft', dot: 'bg-slate-500', text: 'text-slate-300' },
@@ -92,6 +109,7 @@ export function ShotBreakdownView({
   selectedShotNumber,
   copiedKey,
   revisions,
+  unifiedAnalysis,
   onChangeFilter,
   onSelectShot,
   onUpdateShot,
@@ -102,6 +120,7 @@ export function ShotBreakdownView({
   onRestoreRevision,
   onDeleteRevision,
   onOpenAudioLibrary,
+  onNavigateView,
 }: ShotBreakdownViewProps) {
   const [layoutMode, setLayoutMode] = useState<'split' | 'storyboard'>('split');
   const [inspectorTab, setInspectorTab] = useState<'clip' | 'compare' | 'keyframe'>('clip');
@@ -1357,6 +1376,83 @@ export function ShotBreakdownView({
                     )}
                   </section>
                 )}
+
+                {/* UNIFIED SIX-DIMENSION ANALYSIS & CROSS-LIBRARY LINKS */}
+                {unifiedAnalysis && (() => {
+                  const unifiedShot = unifiedAnalysis.shots.find(
+                    (s) => s.shotNumber === selectedShot.shot_number,
+                  );
+                  if (!unifiedShot) return null;
+                  return (
+                    <section className="rounded-xl studio-card p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+                        <div>
+                          <p className="text-[10px] font-mono uppercase tracking-wider text-amber-400">
+                            Unified 6-Dimension Analysis · {unifiedShot.sceneId} · {unifiedShot.shotId}
+                          </p>
+                          <h3 className="text-xs font-semibold text-slate-100 mt-0.5">
+                            Cross-Library Filmmaking Findings for Shot{' '}
+                            {String(selectedShot.shot_number).padStart(2, '0')}
+                          </h3>
+                        </div>
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {unifiedShot.learningRefIds.length} linked learning guides
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {FILMMAKING_DIMENSIONS.map((dim) => {
+                          const dimFindings = unifiedShot.findingsByDimension[dim.id] ?? [];
+                          return (
+                            <div
+                              key={dim.id}
+                              className="rounded-lg bg-[#090e1a] border border-slate-800 p-3 flex flex-col justify-between gap-2"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-mono uppercase text-amber-400">
+                                    {dim.label}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-slate-500">
+                                    {dimFindings.length} found
+                                  </span>
+                                </div>
+                                {dimFindings.length > 0 ? (
+                                  <div className="space-y-1">
+                                    {dimFindings.slice(0, 2).map((f) => (
+                                      <div key={f.id} className="text-[11px]">
+                                        <p className="text-slate-100 font-medium leading-snug">
+                                          {f.techniqueName}
+                                        </p>
+                                        <p className="text-[10px] font-mono text-slate-400">
+                                          {f.classification} · {Math.round(f.confidenceScore * 100)}%
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] text-slate-500">
+                                    No specific cue flagged on this shot.
+                                  </p>
+                                )}
+                              </div>
+
+                              {onNavigateView && (
+                                <button
+                                  type="button"
+                                  onClick={() => onNavigateView(DIMENSION_TO_VIEW[dim.id])}
+                                  className="text-left text-[11px] font-medium text-sky-400 hover:text-sky-300"
+                                >
+                                  Open {dim.shortLabel} Library →
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* COLLAPSIBLE SPARSE VIDEO_ATTRIBUTES.JSON (V21) INSPECTOR */}
                 <section className="rounded-xl studio-card overflow-hidden">

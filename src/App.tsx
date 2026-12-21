@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Check, Download, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Check, Download, Loader2, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
 import {
   createCloudFavorite,
   createCloudFolder,
   createCloudRevision,
+  deleteCloudAssetMeta,
   deleteCloudFavorite,
+  deleteCloudFilmProject,
   deleteCloudFolder,
   deleteCloudPackage,
   deleteCloudRevision,
   ensureUserProfile,
   loadCloudRevisions,
+  saveCloudAssetMeta,
+  saveCloudFilmProject,
   saveCloudPackage,
+  saveCloudVideoCorrections,
   subscribeUserFavorites,
   subscribeUserFolders,
   subscribeUserPackages,
@@ -32,6 +37,12 @@ import type {
   StudioView,
   StyleGuide,
 } from './types/shotPackage';
+import type {
+  FilmProject,
+  FindingCorrection,
+  StudioAsset,
+  VideoCorrectionsMap,
+} from './types/studioEcosystem';
 import {
   buildExportFilename,
   calculatePackageStats,
@@ -43,22 +54,101 @@ import {
   updateShotInPackage,
   type GlobalSearchMatch,
 } from './utils/shotLogic';
+import {
+  createDefaultFilmProject,
+  migrateFilmProject,
+  migrateStudioAssets,
+  migrateVideoCorrections,
+} from './utils/studioMigrations';
+import { getUnifiedVideoAnalysis } from './utils/unifiedVideoAnalysis';
 import { copyTextToClipboard, triggerJsonDownload } from './utils/downloadJson';
 import { Sidebar } from './components/Sidebar';
 import { ShotBreakdownView } from './components/ShotBreakdownView';
-import { StyleGuideView } from './components/StyleGuideView';
-import { StitchNotesView } from './components/StitchNotesView';
-import { CinematographyGuideView } from './components/CinematographyGuideView';
-import { FavoritesView } from './components/FavoritesView';
-import { JsonExportView } from './components/JsonExportView';
-import { AnalyzeVideoView } from './components/AnalyzeVideoView';
-import { DocsLearnView } from './components/DocsLearnView';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { StudioChatDrawer } from './components/StudioChatDrawer';
-import { PromptBuilderView } from './components/PromptBuilderView';
-import { AudioDesignLibraryView } from './components/audio/AudioDesignLibraryView';
 import { attachAudioToShotPatch } from './utils/audioLibraryLogic';
 import type { AudioLibraryTab, ShotAudioAttachment } from './types/audioLibrary';
+
+// Route-level code splitting for heavy workspace modules (Performance Engineering Section 23)
+const StyleGuideView = lazy(() =>
+  import('./components/StyleGuideView').then((m) => ({ default: m.StyleGuideView })),
+);
+const StitchNotesView = lazy(() =>
+  import('./components/StitchNotesView').then((m) => ({ default: m.StitchNotesView })),
+);
+const CinematographyGuideView = lazy(() =>
+  import('./components/CinematographyGuideView').then((m) => ({ default: m.CinematographyGuideView })),
+);
+const AudioDesignLibraryView = lazy(() =>
+  import('./components/audio/AudioDesignLibraryView').then((m) => ({ default: m.AudioDesignLibraryView })),
+);
+const LightingLibraryView = lazy(() =>
+  import('./components/libraries/KnowledgeLibraryShell').then((m) => ({ default: m.LightingLibraryView })),
+);
+const ColorGradingLibraryView = lazy(() =>
+  import('./components/libraries/KnowledgeLibraryShell').then((m) => ({ default: m.ColorGradingLibraryView })),
+);
+const CameraMovementLibraryView = lazy(() =>
+  import('./components/libraries/KnowledgeLibraryShell').then((m) => ({ default: m.CameraMovementLibraryView })),
+);
+const EditingLibraryView = lazy(() =>
+  import('./components/libraries/KnowledgeLibraryShell').then((m) => ({ default: m.EditingLibraryView })),
+);
+const StoryDevelopmentStudioView = lazy(() =>
+  import('./components/production/StoryDevelopmentStudioView').then((m) => ({
+    default: m.StoryDevelopmentStudioView,
+  })),
+);
+const StoryboardStudioView = lazy(() =>
+  import('./components/production/StoryboardStudioView').then((m) => ({
+    default: m.StoryboardStudioView,
+  })),
+);
+const CharacterContinuityStudioView = lazy(() =>
+  import('./components/production/CharacterContinuityStudioView').then((m) => ({
+    default: m.CharacterContinuityStudioView,
+  })),
+);
+const ProductionPlanningStudioView = lazy(() =>
+  import('./components/production/ProductionPlanningStudioView').then((m) => ({
+    default: m.ProductionPlanningStudioView,
+  })),
+);
+const AiModelPromptStudioView = lazy(() =>
+  import('./components/production/AiModelPromptStudioView').then((m) => ({
+    default: m.AiModelPromptStudioView,
+  })),
+);
+const FilmAssemblyExportStudioView = lazy(() =>
+  import('./components/production/FilmAssemblyExportStudioView').then((m) => ({
+    default: m.FilmAssemblyExportStudioView,
+  })),
+);
+const VisualAssetLibraryView = lazy(() =>
+  import('./components/assets/VisualAssetLibraryView').then((m) => ({
+    default: m.VisualAssetLibraryView,
+  })),
+);
+const ProjectManagementView = lazy(() =>
+  import('./components/projects/ProjectManagementView').then((m) => ({
+    default: m.ProjectManagementView,
+  })),
+);
+const PromptBuilderView = lazy(() =>
+  import('./components/PromptBuilderView').then((m) => ({ default: m.PromptBuilderView })),
+);
+const FavoritesView = lazy(() =>
+  import('./components/FavoritesView').then((m) => ({ default: m.FavoritesView })),
+);
+const JsonExportView = lazy(() =>
+  import('./components/JsonExportView').then((m) => ({ default: m.JsonExportView })),
+);
+const AnalyzeVideoView = lazy(() =>
+  import('./components/AnalyzeVideoView').then((m) => ({ default: m.AnalyzeVideoView })),
+);
+const DocsLearnView = lazy(() =>
+  import('./components/DocsLearnView').then((m) => ({ default: m.DocsLearnView })),
+);
 
 const STORAGE_PACKAGES_KEY = 'shotscript-studio-packages-v2';
 const LEGACY_PACKAGES_KEY = 'shotscript-studio-packages-v1';
@@ -66,6 +156,9 @@ const STORAGE_FOLDERS_KEY = 'shotscript-studio-folders-v2';
 const STORAGE_FAVORITES_KEY = 'shotscript-studio-favorites-v2';
 const STORAGE_REVISIONS_KEY = 'shotscript-studio-revisions-v2';
 const STORAGE_SIDEBAR_COLLAPSED_KEY = 'shotscript-sidebar-collapsed-v1';
+const STORAGE_FILM_PROJECTS_KEY = 'shotscript-studio-film-projects-v3';
+const STORAGE_VIDEO_CORRECTIONS_KEY = 'shotscript-studio-video-corrections-v3';
+const STORAGE_STUDIO_ASSETS_KEY = 'shotscript-studio-assets-v3';
 
 function loadLocalPackages(): ShotPackage[] {
   try {
@@ -130,18 +223,77 @@ function loadLocalRevisions(): Record<string, PackageRevision[]> {
   }
 }
 
+function loadLocalFilmProjects(): FilmProject[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_FILM_PROJECTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const migrated = parsed
+          .map((item) => migrateFilmProject(item))
+          .filter((item): item is FilmProject => item !== null);
+        if (migrated.length > 0) return migrated;
+      }
+    }
+  } catch {
+    // fall back to starter original film project
+  }
+  return [createDefaultFilmProject('Midnight Signal (Original Short)', [LOCKER_SHOT_PACKAGE.id])];
+}
+
+function loadLocalVideoCorrections(): VideoCorrectionsMap {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_VIDEO_CORRECTIONS_KEY);
+    if (!raw) return {};
+    return migrateVideoCorrections(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+function loadLocalStudioAssets(): StudioAsset[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_STUDIO_ASSETS_KEY);
+    if (!raw) return [];
+    return migrateStudioAssets(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
 const VIEW_LABELS: Record<StudioView, string> = {
+  analyze: 'Analyze New Video',
   shots: 'Shot Breakdown',
-  style_guide: 'Style Guide',
+  style_guide: 'Style Guide & Master Bible',
   stitch: 'Stitch Notes',
   cinematography: 'Cinematography Guide',
   audio_library: 'Audio Design Library',
+  lighting_library: 'Lighting Design Library',
+  color_grading_library: 'Color Grading Library',
+  camera_movement_library: 'Camera Movement Library',
+  editing_library: 'Editing & Transitions Library',
+  story_studio: 'Story Development Studio',
+  storyboard_studio: 'Storyboard & Previsualization Studio',
+  character_continuity_studio: 'Character & Continuity Studio',
+  production_planning_studio: 'Production Planning Studio',
+  ai_model_prompt_studio: 'AI Model Prompt Studio',
+  film_assembly_studio: 'Film Assembly & Export Studio',
+  asset_library: 'Visual Reference & Asset Library',
   prompt_builder: 'Visual Prompt Builder',
   favorites: 'Favorites Vault',
+  project_management: 'Project Management',
   json: 'JSON Import / Export',
-  analyze: 'Analyze New Video',
   docs: 'Learn & Docs',
 };
+
+function WorkspaceLoader() {
+  return (
+    <div className="h-full w-full flex items-center justify-center text-xs text-slate-400 gap-2">
+      <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+      <span>Loading studio workspace...</span>
+    </div>
+  );
+}
 
 export default function App() {
   const [packages, setPackages] = useState<ShotPackage[]>(loadLocalPackages);
@@ -149,6 +301,14 @@ export default function App() {
   const [favorites, setFavorites] = useState<FavoriteSnippet[]>(loadLocalFavorites);
   const [revisionsByPkg, setRevisionsByPkg] =
     useState<Record<string, PackageRevision[]>>(loadLocalRevisions);
+  const [filmProjects, setFilmProjects] = useState<FilmProject[]>(loadLocalFilmProjects);
+  const [activeFilmProjectId, setActiveFilmProjectId] = useState<string>(
+    () => loadLocalFilmProjects()[0]?.id ?? '',
+  );
+  const [videoCorrections, setVideoCorrections] = useState<VideoCorrectionsMap>(
+    loadLocalVideoCorrections,
+  );
+  const [studioAssets, setStudioAssets] = useState<StudioAsset[]>(loadLocalStudioAssets);
 
   const [activePackageId, setActivePackageId] = useState<string>(
     () => loadLocalPackages()[0]?.id ?? LOCKER_SHOT_PACKAGE.id,
@@ -239,6 +399,31 @@ export default function App() {
       // Ignore
     }
   }, [revisionsByPkg, user]);
+
+  // Persist Original Film Projects, Video Corrections, and Studio Assets metadata cleanly
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_FILM_PROJECTS_KEY, JSON.stringify(filmProjects));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [filmProjects]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_VIDEO_CORRECTIONS_KEY, JSON.stringify(videoCorrections));
+    } catch {
+      // Ignore
+    }
+  }, [videoCorrections]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_STUDIO_ASSETS_KEY, JSON.stringify(studioAssets));
+    } catch {
+      // Ignore
+    }
+  }, [studioAssets]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -797,6 +982,109 @@ export default function App() {
     );
   };
 
+  const activeFilmProject =
+    filmProjects.find((p) => p.id === activeFilmProjectId) ?? filmProjects[0];
+
+  const unifiedAnalysis = useMemo(
+    () => getUnifiedVideoAnalysis(activePackage, videoCorrections[activePackage.id]),
+    [activePackage, videoCorrections],
+  );
+
+  const handleUpdateFilmProject = useCallback(
+    (nextProject: FilmProject) => {
+      setFilmProjects((prev) => prev.map((p) => (p.id === nextProject.id ? nextProject : p)));
+      if (user && user.emailVerified) {
+        void saveCloudFilmProject(user.uid, nextProject).catch(() => {});
+      }
+    },
+    [user],
+  );
+
+  const handleCreateFilmProject = useCallback(
+    (title: string) => {
+      const created = createDefaultFilmProject(title, [activePackage.id]);
+      setFilmProjects((prev) => [created, ...prev]);
+      setActiveFilmProjectId(created.id);
+      if (user && user.emailVerified) {
+        void saveCloudFilmProject(user.uid, created).catch(() => {});
+      }
+      showToast(`Created original film project "${title}".`);
+    },
+    [activePackage.id, user, showToast],
+  );
+
+  const handleDeleteFilmProject = useCallback(
+    (projectId: string) => {
+      setFilmProjects((prev) => {
+        if (prev.length <= 1) return prev;
+        const remaining = prev.filter((p) => p.id !== projectId);
+        if (activeFilmProjectId === projectId && remaining[0]) {
+          setActiveFilmProjectId(remaining[0].id);
+        }
+        return remaining;
+      });
+      if (user && user.emailVerified) {
+        void deleteCloudFilmProject(user.uid, projectId).catch(() => {});
+      }
+      showToast('Deleted film project.');
+    },
+    [activeFilmProjectId, user, showToast],
+  );
+
+  const handleSaveFindingCorrection = useCallback(
+    (videoId: string, correction: FindingCorrection) => {
+      setVideoCorrections((prev) => {
+        const nextForVideo = {
+          ...(prev[videoId] ?? {}),
+          [correction.findingId]: correction,
+        };
+        if (user && user.emailVerified) {
+          void saveCloudVideoCorrections(user.uid, videoId, nextForVideo).catch(() => {});
+        }
+        return { ...prev, [videoId]: nextForVideo };
+      });
+      showToast(`Saved ${correction.approvalStatus} review for this video.`);
+    },
+    [user, showToast],
+  );
+
+  const handleAddStudioAsset = useCallback(
+    (asset: StudioAsset) => {
+      setStudioAssets((prev) => [asset, ...prev]);
+      if (user && user.emailVerified) {
+        void saveCloudAssetMeta(user.uid, asset).catch(() => {});
+      }
+    },
+    [user],
+  );
+
+  const handleUpdateStudioAsset = useCallback(
+    (assetId: string, patch: Partial<StudioAsset>) => {
+      setStudioAssets((prev) =>
+        prev.map((a) => {
+          if (a.id !== assetId) return a;
+          const updated = { ...a, ...patch };
+          if (user && user.emailVerified) {
+            void saveCloudAssetMeta(user.uid, updated).catch(() => {});
+          }
+          return updated;
+        }),
+      );
+    },
+    [user],
+  );
+
+  const handleDeleteStudioAsset = useCallback(
+    (assetId: string) => {
+      setStudioAssets((prev) => prev.filter((a) => a.id !== assetId));
+      if (user && user.emailVerified) {
+        void deleteCloudAssetMeta(user.uid, assetId).catch(() => {});
+      }
+      showToast('Removed asset from library.');
+    },
+    [user, showToast],
+  );
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0B1120] text-slate-100">
       <Sidebar
@@ -832,8 +1120,8 @@ export default function App() {
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-x-hidden">
-        {/* Top bar */}
-        <header className="h-14 shrink-0 px-4 sm:px-6 border-b border-slate-800/90 bg-[#0F172A] flex items-center justify-between gap-4 min-w-0">
+        {/* Top bar with persistent Reference Video Switcher & Active Original Film Project */}
+        <header className="h-14 shrink-0 px-4 sm:px-6 border-b border-slate-800/90 bg-[#0F172A] flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -862,155 +1150,350 @@ export default function App() {
             </button>
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 whitespace-nowrap hidden sm:inline">Repo</span>
-              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="font-medium text-slate-100 truncate max-w-[160px] sm:max-w-[280px]">
-                {activePackage.title}
-              </span>
+              <select
+                aria-label="Active reference video selector"
+                value={activePackage.id}
+                onChange={(e) => handleSelectPackage(e.target.value)}
+                className="rounded bg-[#0B1120] border border-slate-700/80 hover:border-amber-400/60 px-2 py-1 text-xs font-medium text-amber-200 max-w-[160px] sm:max-w-[230px] truncate focus:outline-none focus:border-amber-400"
+                title="Active Reference Video Context"
+              >
+                {packages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Ref: {p.title}
+                  </option>
+                ))}
+              </select>
               <span className="text-slate-600 hidden md:inline" aria-hidden="true">
                 /
               </span>
-              <span className="text-slate-400 whitespace-nowrap hidden md:inline truncate">
+              <span className="text-slate-300 text-xs font-medium whitespace-nowrap hidden md:inline truncate">
                 {VIEW_LABELS[activeView]}
               </span>
             </nav>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDownloadPrimaryJson}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Download JSON</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {activeFilmProject && (
+              <select
+                aria-label="Active original film project selector"
+                value={activeFilmProject.id}
+                onChange={(e) => setActiveFilmProjectId(e.target.value)}
+                className="hidden xl:block rounded bg-[#0B1120] border border-emerald-500/35 px-2.5 py-1.5 text-xs text-emerald-300 max-w-[210px] truncate focus:outline-none focus:border-emerald-400"
+                title="Active Original Film Production Project"
+              >
+                {filmProjects.map((fp) => (
+                  <option key={fp.id} value={fp.id}>
+                    Film: {fp.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownloadPrimaryJson}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Download JSON</span>
+            </button>
+          </div>
         </header>
 
-        {/* Main viewport */}
+        {/* Main viewport with route-level Suspense code splitting */}
         <main className="flex-1 min-h-0 min-w-0 overflow-hidden">
-          {activeView === 'shots' && (
-            <ShotBreakdownView
-              pkg={activePackage}
-              filteredShots={filteredShots}
-              filter={filter}
-              selectedShotNumber={selectedShotNumber}
-              copiedKey={copiedKey}
-              revisions={revisionsByPkg[activePackage.id] ?? []}
-              onChangeFilter={setFilter}
-              onSelectShot={setSelectedShotNumber}
-              onUpdateShot={handleUpdateShot}
-              onCopyText={handleCopyText}
-              onDownloadShot={handleDownloadCustomJson}
-              onSaveFavorite={handleSaveFavorite}
-              onCreateRevision={handleCreateRevision}
-              onRestoreRevision={handleRestoreRevision}
-              onDeleteRevision={handleDeleteRevision}
-              onOpenAudioLibrary={handleOpenAudioLibrary}
-            />
-          )}
+          <Suspense fallback={<WorkspaceLoader />}>
+            {activeView === 'shots' && (
+              <ShotBreakdownView
+                pkg={activePackage}
+                filteredShots={filteredShots}
+                filter={filter}
+                selectedShotNumber={selectedShotNumber}
+                copiedKey={copiedKey}
+                revisions={revisionsByPkg[activePackage.id] ?? []}
+                unifiedAnalysis={unifiedAnalysis}
+                onChangeFilter={setFilter}
+                onSelectShot={setSelectedShotNumber}
+                onUpdateShot={handleUpdateShot}
+                onCopyText={handleCopyText}
+                onDownloadShot={handleDownloadCustomJson}
+                onSaveFavorite={handleSaveFavorite}
+                onCreateRevision={handleCreateRevision}
+                onRestoreRevision={handleRestoreRevision}
+                onDeleteRevision={handleDeleteRevision}
+                onOpenAudioLibrary={handleOpenAudioLibrary}
+                onNavigateView={setActiveView}
+              />
+            )}
 
-          {activeView === 'style_guide' && (
-            <StyleGuideView
-              pkg={activePackage}
-              videoTitle={activePackage.title}
-              videoCoverUrl={getPackageCoverUrl(activePackage)}
-              styleGuide={activePackage.style_guide}
-              onUpdateStyleGuide={handleUpdateStyleGuide}
-              onSaveFavorite={handleSaveFavorite}
-              onOpenAudioLibrary={handleOpenAudioLibrary}
-            />
-          )}
+            {activeView === 'style_guide' && (
+              <StyleGuideView
+                pkg={activePackage}
+                allPackages={packages}
+                videoTitle={activePackage.title}
+                videoCoverUrl={getPackageCoverUrl(activePackage)}
+                styleGuide={activePackage.style_guide}
+                activeFilmProject={activeFilmProject}
+                onSelectPackage={handleSelectPackage}
+                onUpdateStyleGuide={handleUpdateStyleGuide}
+                onUpdateFilmProject={handleUpdateFilmProject}
+                onSaveFavorite={handleSaveFavorite}
+                onOpenAudioLibrary={handleOpenAudioLibrary}
+              />
+            )}
 
-          {activeView === 'stitch' && (
-            <StitchNotesView
-              pkg={activePackage}
-              notes={activePackage.master_stitch_notes}
-              onUpdateSummary={handleUpdateStitchSummary}
-              onJumpToShot={handleJumpToShot}
-            />
-          )}
+            {activeView === 'stitch' && (
+              <StitchNotesView
+                pkg={activePackage}
+                allPackages={packages}
+                notes={activePackage.master_stitch_notes}
+                activeFilmProject={activeFilmProject}
+                onSelectPackage={handleSelectPackage}
+                onUpdateSummary={handleUpdateStitchSummary}
+                onJumpToShot={handleJumpToShot}
+                onUpdateFilmProject={handleUpdateFilmProject}
+              />
+            )}
 
-          {activeView === 'cinematography' && (
-            <CinematographyGuideView pkg={activePackage} onJumpToShot={handleJumpToShot} />
-          )}
+            {activeView === 'cinematography' && (
+              <CinematographyGuideView
+                pkg={activePackage}
+                allPackages={packages}
+                unifiedAnalysis={unifiedAnalysis}
+                copiedKey={copiedKey}
+                onSelectPackage={handleSelectPackage}
+                onCopyText={handleCopyText}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+                onJumpToShot={handleJumpToShot}
+              />
+            )}
 
-          {activeView === 'audio_library' && (
-            <AudioDesignLibraryView
-              activePackage={activePackage}
-              activeShot={
-                activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
-                activePackage.shots[0]
-              }
-              copiedKey={copiedKey}
-              initialTab={audioLibraryTab}
-              onCopyText={handleCopyText}
-              onSaveFavorite={handleSaveFavorite}
-              onAttachAudioToActiveShot={handleAttachAudioToActiveShot}
-              onJumpToShot={handleJumpToShot}
-              onNotify={showToast}
-            />
-          )}
+            {activeView === 'audio_library' && (
+              <AudioDesignLibraryView
+                activePackage={activePackage}
+                allPackages={packages}
+                unifiedAnalysis={unifiedAnalysis}
+                activeShot={
+                  activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
+                  activePackage.shots[0]
+                }
+                copiedKey={copiedKey}
+                initialTab={audioLibraryTab}
+                onSelectPackage={handleSelectPackage}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+                onCopyText={handleCopyText}
+                onSaveFavorite={handleSaveFavorite}
+                onAttachAudioToActiveShot={handleAttachAudioToActiveShot}
+                onJumpToShot={handleJumpToShot}
+                onNotify={showToast}
+              />
+            )}
 
-          {activeView === 'prompt_builder' && (
-            <PromptBuilderView
-              activePackage={activePackage}
-              activeShot={
-                activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
-                activePackage.shots[0]
-              }
-              copiedKey={copiedKey}
-              onCopyText={handleCopyText}
-              onApplyToActiveShot={(patch) => {
-                const targetNum =
-                  activePackage.shots.find((s) => s.shot_number === selectedShotNumber)
-                    ?.shot_number ??
-                  activePackage.shots[0]?.shot_number ??
-                  1;
-                handleUpdateShot(targetNum, patch);
-                setActiveView('shots');
-                showToast(
-                  `Applied visual prompt to Shot ${String(targetNum).padStart(2, '0')}.`,
-                );
-              }}
-              onSaveFavorite={handleSaveFavorite}
-              onOpenAudioLibrary={handleOpenAudioLibrary}
-            />
-          )}
+            {activeView === 'lighting_library' && (
+              <LightingLibraryView
+                analysis={unifiedAnalysis}
+                allPackages={packages}
+                copiedKey={copiedKey}
+                onSelectPackage={handleSelectPackage}
+                onJumpToShot={handleJumpToShot}
+                onCopyText={handleCopyText}
+                onSaveFavorite={handleSaveFavorite}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+              />
+            )}
 
-          {activeView === 'favorites' && (
-            <FavoritesView
-              favorites={favorites}
-              copiedKey={copiedKey}
-              onCopyText={handleCopyText}
-              onDeleteFavorite={handleDeleteFavorite}
-            />
-          )}
+            {activeView === 'color_grading_library' && (
+              <ColorGradingLibraryView
+                analysis={unifiedAnalysis}
+                allPackages={packages}
+                copiedKey={copiedKey}
+                onSelectPackage={handleSelectPackage}
+                onJumpToShot={handleJumpToShot}
+                onCopyText={handleCopyText}
+                onSaveFavorite={handleSaveFavorite}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+              />
+            )}
 
-          {activeView === 'json' && (
-            <JsonExportView
-              pkg={activePackage}
-              allPackages={packages}
-              folders={folders}
-              activeFolderFilter={activeFolderFilter}
-              filteredShots={filteredShots}
-              exportFormat={exportFormat}
-              copiedKey={copiedKey}
-              onChangeFormat={setExportFormat}
-              onCopyJson={(content) => handleCopyText('full-json', content, 'full JSON package')}
-              onDownloadJson={handleDownloadCustomJson}
-              onImportPackages={handleImportPackages}
-            />
-          )}
+            {activeView === 'camera_movement_library' && (
+              <CameraMovementLibraryView
+                analysis={unifiedAnalysis}
+                allPackages={packages}
+                copiedKey={copiedKey}
+                onSelectPackage={handleSelectPackage}
+                onJumpToShot={handleJumpToShot}
+                onCopyText={handleCopyText}
+                onSaveFavorite={handleSaveFavorite}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+              />
+            )}
 
-          {activeView === 'analyze' && (
-            <AnalyzeVideoView folders={folders} onPackageCreated={handlePackageCreated} />
-          )}
+            {activeView === 'editing_library' && (
+              <EditingLibraryView
+                analysis={unifiedAnalysis}
+                allPackages={packages}
+                copiedKey={copiedKey}
+                onSelectPackage={handleSelectPackage}
+                onJumpToShot={handleJumpToShot}
+                onCopyText={handleCopyText}
+                onSaveFavorite={handleSaveFavorite}
+                onSaveFindingCorrection={handleSaveFindingCorrection}
+              />
+            )}
 
-          {activeView === 'docs' && (
-            <DocsLearnView onOpenAudioLibrary={handleOpenAudioLibrary} />
-          )}
+            {activeView === 'story_studio' && activeFilmProject && (
+              <StoryDevelopmentStudioView
+                project={activeFilmProject}
+                onUpdateProject={handleUpdateFilmProject}
+                onOpenStoryboard={() => setActiveView('storyboard_studio')}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'storyboard_studio' && activeFilmProject && (
+              <StoryboardStudioView
+                project={activeFilmProject}
+                onUpdateProject={handleUpdateFilmProject}
+                onOpenAiPromptStudio={() => setActiveView('ai_model_prompt_studio')}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'character_continuity_studio' && activeFilmProject && (
+              <CharacterContinuityStudioView
+                project={activeFilmProject}
+                onUpdateProject={handleUpdateFilmProject}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'production_planning_studio' && activeFilmProject && (
+              <ProductionPlanningStudioView
+                project={activeFilmProject}
+                onUpdateProject={handleUpdateFilmProject}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'ai_model_prompt_studio' && activeFilmProject && (
+              <AiModelPromptStudioView
+                project={activeFilmProject}
+                activePackage={activePackage}
+                copiedKey={copiedKey}
+                onUpdateProject={handleUpdateFilmProject}
+                onCopyText={handleCopyText}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'film_assembly_studio' && activeFilmProject && (
+              <FilmAssemblyExportStudioView
+                project={activeFilmProject}
+                assets={studioAssets}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'asset_library' && (
+              <VisualAssetLibraryView
+                assets={studioAssets}
+                projects={filmProjects}
+                packages={packages}
+                activeProjectId={activeFilmProject?.id ?? ''}
+                activePackageId={activePackage.id}
+                user={user}
+                onAddAsset={handleAddStudioAsset}
+                onUpdateAsset={handleUpdateStudioAsset}
+                onDeleteAsset={handleDeleteStudioAsset}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'project_management' && (
+              <ProjectManagementView
+                projects={filmProjects}
+                activeProjectId={activeFilmProject?.id ?? ''}
+                packages={packages}
+                activePackageId={activePackage.id}
+                videoCorrections={videoCorrections}
+                assets={studioAssets}
+                onSelectProject={setActiveFilmProjectId}
+                onCreateProject={handleCreateFilmProject}
+                onDeleteProject={handleDeleteFilmProject}
+                onSelectPackage={handleSelectPackage}
+                onNavigateView={setActiveView}
+                onNotify={showToast}
+              />
+            )}
+
+            {activeView === 'prompt_builder' && (
+              <PromptBuilderView
+                activePackage={activePackage}
+                activeFilmProject={activeFilmProject}
+                activeShot={
+                  activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??
+                  activePackage.shots[0]
+                }
+                copiedKey={copiedKey}
+                onCopyText={handleCopyText}
+                onApplyToActiveShot={(patch) => {
+                  const targetNum =
+                    activePackage.shots.find((s) => s.shot_number === selectedShotNumber)
+                      ?.shot_number ??
+                    activePackage.shots[0]?.shot_number ??
+                    1;
+                  handleUpdateShot(targetNum, patch);
+                  setActiveView('shots');
+                  showToast(
+                    `Applied visual prompt to Shot ${String(targetNum).padStart(2, '0')}.`,
+                  );
+                }}
+                onSaveFavorite={handleSaveFavorite}
+                onOpenAudioLibrary={handleOpenAudioLibrary}
+              />
+            )}
+
+            {activeView === 'favorites' && (
+              <FavoritesView
+                favorites={favorites}
+                copiedKey={copiedKey}
+                onCopyText={handleCopyText}
+                onDeleteFavorite={handleDeleteFavorite}
+              />
+            )}
+
+            {activeView === 'json' && (
+              <JsonExportView
+                pkg={activePackage}
+                allPackages={packages}
+                folders={folders}
+                activeFolderFilter={activeFolderFilter}
+                filteredShots={filteredShots}
+                exportFormat={exportFormat}
+                copiedKey={copiedKey}
+                onChangeFormat={setExportFormat}
+                onCopyJson={(content) => handleCopyText('full-json', content, 'full JSON package')}
+                onDownloadJson={handleDownloadCustomJson}
+                onImportPackages={handleImportPackages}
+              />
+            )}
+
+            {activeView === 'analyze' && (
+              <AnalyzeVideoView
+                folders={folders}
+                existingPackages={packages}
+                onSelectExistingPackage={(id) => {
+                  handleSelectPackage(id);
+                  setActiveView('shots');
+                }}
+                onPackageCreated={handlePackageCreated}
+              />
+            )}
+
+            {activeView === 'docs' && (
+              <DocsLearnView onOpenAudioLibrary={handleOpenAudioLibrary} />
+            )}
+          </Suspense>
         </main>
       </div>
 
@@ -1026,6 +1509,7 @@ export default function App() {
       <StudioChatDrawer
         allPackages={packages}
         activePackage={activePackage}
+        activeFilmProject={activeFilmProject}
         activeView={activeView}
         selectedShot={
           activePackage.shots.find((s) => s.shot_number === selectedShotNumber) ??

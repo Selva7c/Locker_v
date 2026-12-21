@@ -23,6 +23,7 @@ import type {
   ShotPackage,
 } from '../types/shotPackage';
 import type { AudioLibraryTab } from '../types/audioLibrary';
+import type { FilmProject } from '../types/studioEcosystem';
 import {
   assembleVisualPrompt,
   GENERATOR_OPTIONS,
@@ -44,6 +45,7 @@ import { MotionVisualBadge } from './MotionVisualBadge';
 
 interface PromptBuilderViewProps {
   activePackage: ShotPackage;
+  activeFilmProject?: FilmProject;
   activeShot: ShotItem | undefined;
   copiedKey: string | null;
   onCopyText: (key: string, text: string, label: string) => void;
@@ -56,6 +58,7 @@ const ASPECT_RATIOS = ['16:9', '9:16', '2.39:1', '1:1', '4:3'];
 
 export function PromptBuilderView({
   activePackage,
+  activeFilmProject,
   activeShot,
   copiedKey,
   onCopyText,
@@ -70,6 +73,9 @@ export function PromptBuilderView({
   const filmStyles = useMemo(() => getVisualsByCategory('cinema_style'), []);
   const audioMoods = useMemo(() => getVisualsByCategory('audio_sound'), []);
 
+  const [promptMode, setPromptMode] = useState<'recreation' | 'original'>('original');
+  const [selectedCharId, setSelectedCharId] = useState<string>('');
+  const [selectedEnvId, setSelectedEnvId] = useState<string>('');
   const [subject, setSubject] = useState(
     'Lanky young cook wearing taped gold-rimmed glasses and a white apron',
   );
@@ -109,7 +115,11 @@ export function PromptBuilderView({
   const selectedAudio = audioMoods.find((v) => v.id === selectedAudioId) ?? audioMoods[0];
 
   const assembledPrompt = useMemo(() => {
-    return assembleVisualPrompt(
+    const modeHeader =
+      promptMode === 'original'
+        ? `[ORIGINAL CREATIVE PROMPT${activeFilmProject ? ` · ${activeFilmProject.title}` : ''}]`
+        : `[REFERENCE RECREATION PROMPT · ${activePackage.title}]`;
+    const body = assembleVisualPrompt(
       {
         subject,
         location,
@@ -125,7 +135,11 @@ export function PromptBuilderView({
       },
       target,
     );
+    return `${modeHeader}\n${body}`;
   }, [
+    promptMode,
+    activeFilmProject,
+    activePackage.title,
     subject,
     location,
     action,
@@ -145,9 +159,30 @@ export function PromptBuilderView({
 
   const handleLoadFromActiveShot = () => {
     if (!activeShot) return;
+    setPromptMode('recreation');
     setSubject(activeShot.observation || subject);
     setAction(activeShot.subject_action_and_physics || action);
     setDurationS(Math.max(1, Math.min(20, Math.round(activeShot.duration_s || 5))));
+  };
+
+  const handleApplyProjectCharacter = (charId: string) => {
+    setSelectedCharId(charId);
+    const ch = activeFilmProject?.characters.find((c) => c.id === charId);
+    if (!ch) return;
+    setPromptMode('original');
+    setSubject(
+      [ch.name, ch.appearance, ch.hair ? `Hair: ${ch.hair}` : '', ch.clothing ? `Wearing: ${ch.clothing}` : '']
+        .filter(Boolean)
+        .join(', '),
+    );
+  };
+
+  const handleApplyProjectEnvironment = (envId: string) => {
+    setSelectedEnvId(envId);
+    const env = activeFilmProject?.environments.find((e) => e.id === envId);
+    if (!env) return;
+    setPromptMode('original');
+    setLocation([env.name, env.architecture, env.timeOfDay].filter(Boolean).join(', '));
   };
 
   const handleApplyToShot = () => {
@@ -286,6 +321,30 @@ export function PromptBuilderView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex rounded-lg border border-slate-800 bg-[#0B1120] p-0.5">
+              <button
+                type="button"
+                onClick={() => setPromptMode('original')}
+                className={`px-2.5 py-1.5 rounded text-xs font-medium ${
+                  promptMode === 'original'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Original Creative
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromptMode('recreation')}
+                className={`px-2.5 py-1.5 rounded text-xs font-medium ${
+                  promptMode === 'recreation'
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Reference Recreation
+              </button>
+            </div>
             {activeShot && (
               <button
                 type="button"
@@ -298,6 +357,46 @@ export function PromptBuilderView({
             )}
           </div>
         </section>
+
+        {/* Connected Project Character & Environment Lock Pickers */}
+        {activeFilmProject && (
+          <section className="rounded-xl bg-[#111827] border border-emerald-500/25 p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label className="block text-[11px] font-medium text-emerald-300 mb-1">
+                Inject Locked Character ({activeFilmProject.title})
+              </label>
+              <select
+                value={selectedCharId}
+                onChange={(e) => handleApplyProjectCharacter(e.target.value)}
+                className="w-full rounded bg-[#0B1120] border border-slate-700 px-3 py-1.5 text-slate-100"
+              >
+                <option value="">Choose character profile...</option>
+                {activeFilmProject.characters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-sky-300 mb-1">
+                Inject Locked Environment ({activeFilmProject.title})
+              </label>
+              <select
+                value={selectedEnvId}
+                onChange={(e) => handleApplyProjectEnvironment(e.target.value)}
+                className="w-full rounded bg-[#0B1120] border border-slate-700 px-3 py-1.5 text-slate-100"
+              >
+                <option value="">Choose environment profile...</option>
+                {activeFilmProject.environments.map((env) => (
+                  <option key={env.id} value={env.id}>
+                    {env.name} ({env.timeOfDay})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+        )}
 
         {/* Live Assembled Prompt Sticky Workbench */}
         <section className="rounded-2xl bg-gradient-to-br from-[#111827] via-[#0F172A] to-[#0B1120] border border-amber-500/35 p-5 shadow-xl shadow-slate-950/50 space-y-4">

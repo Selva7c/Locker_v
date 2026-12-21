@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { FavoriteSnippet, ShotPackage, StyleGuide } from '../types/shotPackage';
 import type { AudioLibraryTab } from '../types/audioLibrary';
+import type { FilmProject, OriginalStyleGuide } from '../types/studioEcosystem';
 import {
   extractColorSwatches,
   extractKelvinMarkers,
@@ -32,10 +33,14 @@ import { VisualCropImage, VisualTile } from './VisualTile';
 
 interface StyleGuideViewProps {
   pkg?: ShotPackage;
+  allPackages?: ShotPackage[];
   videoTitle: string;
   videoCoverUrl?: string | null;
   styleGuide: StyleGuide;
+  activeFilmProject?: FilmProject;
+  onSelectPackage?: (packageId: string) => void;
   onUpdateStyleGuide: (next: StyleGuide) => void;
+  onUpdateFilmProject?: (project: FilmProject) => void;
   onSaveFavorite: (snippet: Omit<FavoriteSnippet, 'id' | 'created_at'>) => void;
   onOpenAudioLibrary?: (tab?: AudioLibraryTab) => void;
 }
@@ -69,17 +74,38 @@ function compressImageToDataUrl(file: File): Promise<string> {
 
 export function StyleGuideView({
   pkg,
+  allPackages,
   videoTitle,
   videoCoverUrl,
   styleGuide,
+  activeFilmProject,
+  onSelectPackage,
   onUpdateStyleGuide,
+  onUpdateFilmProject,
   onSaveFavorite,
   onOpenAudioLibrary,
 }: StyleGuideViewProps) {
+  const [bibleMode, setBibleMode] = useState<'reference' | 'original'>('reference');
   const [editingImageKey, setEditingImageKey] = useState<string | null>(null);
   const [imageUrlDraft, setImageUrlDraft] = useState('');
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const updateOriginalStyle = <K extends keyof OriginalStyleGuide>(
+    key: K,
+    value: OriginalStyleGuide[K],
+  ) => {
+    if (!activeFilmProject || !onUpdateFilmProject) return;
+    onUpdateFilmProject({
+      ...activeFilmProject,
+      styleGuide: {
+        ...activeFilmProject.styleGuide,
+        [key]: value,
+        updatedAt: new Date().toISOString(),
+      },
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   const audioBlueprint = useMemo(() => {
     if (pkg) return extractStyleAudioBlueprint(pkg);
@@ -224,37 +250,209 @@ export function StyleGuideView({
     <div className="h-full overflow-y-auto px-5 sm:px-8 py-6">
       <div className="max-w-5xl mx-auto space-y-6 pb-14">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800/90 pb-5">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-400">
-              Visual Lookbook &amp; Continuity Locks
-            </p>
-            <h1 className="mt-1 text-xl font-semibold text-slate-100 tracking-normal">
-              Style &amp; Continuity Guide
-            </h1>
-            <p className="mt-1.5 text-sm text-slate-400 max-w-2xl leading-relaxed">
-              Think of this as your movie&apos;s visual moodboard. Every shot prompt inherits these
-              colors, lighting temperatures, character appearances, and room sets so your AI video
-              looks like one cohesive film.
-            </p>
+        <div className="border-b border-slate-800/90 pb-4 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-400">
+                Master Film Bible · Visual Lookbook &amp; Continuity Locks
+              </p>
+              <h1 className="mt-1 text-xl font-semibold text-slate-100 tracking-normal">
+                Style Guide &amp; Master Film Bible
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-400 max-w-2xl leading-relaxed">
+                Reference-video style analysis stays strictly separate from your original film’s
+                Master Bible. Original film shots inherit project-wide creative rules while allowing
+                per-shot overrides cleanly.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {bibleMode === 'reference' && allPackages && allPackages.length > 1 && onSelectPackage && (
+                <select
+                  aria-label="Select reference video for Style Guide"
+                  value={pkg?.id ?? ''}
+                  onChange={(e) => onSelectPackage(e.target.value)}
+                  className="rounded-md bg-[#111827] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
+                >
+                  {allPackages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  onSaveFavorite({
+                    category: 'style',
+                    title:
+                      bibleMode === 'original' && activeFilmProject
+                        ? `${activeFilmProject.title} — Original Film Bible`
+                        : `${videoTitle} — Lighting & Look`,
+                    content:
+                      bibleMode === 'original' && activeFilmProject
+                        ? `${activeFilmProject.styleGuide.visualIdentity}\n\nLighting: ${activeFilmProject.styleGuide.lightingLanguage}\n\nPalette: ${activeFilmProject.styleGuide.colorPalette}`
+                        : `${styleGuide.visual_medium_and_render_look}\n\nLighting: ${styleGuide.lighting_rig_and_key_direction}\n\nPalette: ${styleGuide.color_palette_and_contrast}`,
+                    source_video_title:
+                      bibleMode === 'original' && activeFilmProject
+                        ? activeFilmProject.title
+                        : videoTitle,
+                    shot_number: 0,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 hover:border-amber-500/60 text-xs font-medium text-slate-200 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Star className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>Save Look to Favorites</span>
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onSaveFavorite({
-                category: 'style',
-                title: `${videoTitle} — Lighting & Look`,
-                content: `${styleGuide.visual_medium_and_render_look}\n\nLighting: ${styleGuide.lighting_rig_and_key_direction}\n\nPalette: ${styleGuide.color_palette_and_contrast}`,
-                source_video_title: videoTitle,
-                shot_number: 0,
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 hover:border-amber-500/60 text-xs font-medium text-slate-200 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Star className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-            <span>Save Look to Favorites</span>
-          </button>
+
+          <div className="flex items-center gap-1 border-b border-slate-800 -mb-4">
+            <button
+              type="button"
+              onClick={() => setBibleMode('reference')}
+              className={`px-4 py-2 text-xs font-medium border-b-2 -mb-px transition-colors ${
+                bibleMode === 'reference'
+                  ? 'border-amber-400 text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Reference Video Bible ({videoTitle})
+            </button>
+            {activeFilmProject && (
+              <button
+                type="button"
+                onClick={() => setBibleMode('original')}
+                className={`px-4 py-2 text-xs font-medium border-b-2 -mb-px transition-colors ${
+                  bibleMode === 'original'
+                    ? 'border-emerald-400 text-emerald-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Original Film Master Bible ({activeFilmProject.title})
+              </button>
+            )}
+          </div>
         </div>
+
+        {bibleMode === 'original' && activeFilmProject ? (
+          <div className="space-y-5">
+            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-200">
+              <strong>Original Film Master Bible — 12 Creative Pillars</strong> for{' '}
+              <strong>{activeFilmProject.title}</strong>. Completely independent from reference
+              video analyses. Original shots inherit these defaults unless overridden per shot.
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(
+                [
+                  ['1. Visual Identity', 'visualIdentity'],
+                  ['2. Color Palette', 'colorPalette'],
+                  ['3. Lighting Language', 'lightingLanguage'],
+                  ['4. Cinematography Style', 'cinematographyStyle'],
+                  ['5. Camera Language', 'cameraLanguage'],
+                  ['6. Audio Identity', 'audioIdentity'],
+                  ['10. Continuity Rules', 'continuityRules'],
+                  ['11. Genre & Mood', 'genreAndMood'],
+                  ['12. AI Generation Instructions', 'aiGenerationInstructions'],
+                ] as Array<[string, keyof OriginalStyleGuide]>
+              ).map(([label, key]) => (
+                <div
+                  key={key}
+                  className="rounded-xl bg-[#111827] border border-slate-800 p-4 space-y-2"
+                >
+                  <label className="block text-xs font-semibold text-amber-300">{label}</label>
+                  <textarea
+                    rows={3}
+                    value={String(activeFilmProject.styleGuide[key] ?? '')}
+                    onChange={(e) => updateOriginalStyle(key, e.target.value)}
+                    className="w-full rounded-md bg-[#0B1120] border border-slate-800 px-3 py-2 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Pillars 7, 8, 9 Linked Directly from Character & Continuity Studio */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-xl bg-[#111827] border border-slate-800 p-4 space-y-2">
+                <p className="text-xs font-semibold text-amber-300">
+                  7. Character Bible ({activeFilmProject.characters.length})
+                </p>
+                {activeFilmProject.characters.map((c) => (
+                  <div key={c.id} className="rounded bg-[#0B1120] border border-slate-800 p-2.5 text-xs">
+                    <p className="font-semibold text-slate-100">{c.name}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{c.clothing}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl bg-[#111827] border border-slate-800 p-4 space-y-2">
+                <p className="text-xs font-semibold text-sky-300">
+                  8. Environment Bible ({activeFilmProject.environments.length})
+                </p>
+                {activeFilmProject.environments.map((env) => (
+                  <div key={env.id} className="rounded bg-[#0B1120] border border-slate-800 p-2.5 text-xs">
+                    <p className="font-semibold text-slate-100">{env.name}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{env.lighting}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl bg-[#111827] border border-slate-800 p-4 space-y-2">
+                <p className="text-xs font-semibold text-teal-300">
+                  9. Hero Props ({activeFilmProject.props.length})
+                </p>
+                {activeFilmProject.props.map((pr) => (
+                  <div key={pr.id} className="rounded bg-[#0B1120] border border-slate-800 p-2.5 text-xs">
+                    <p className="font-semibold text-slate-100">{pr.name}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
+                      {pr.continuityRequirements}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Shot Inheritance & Per-Shot Override Audit */}
+            <div className="rounded-xl bg-[#111827] border border-slate-800 p-4 space-y-3">
+              <p className="text-xs font-semibold text-slate-100">
+                Shot Style Inheritance &amp; Local Overrides ({activeFilmProject.originalShots.length}{' '}
+                original shots)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {activeFilmProject.originalShots.map((sh) => {
+                  const hasOverrides = Boolean(
+                    sh.styleOverrides && Object.values(sh.styleOverrides).some(Boolean),
+                  );
+                  return (
+                    <div
+                      key={sh.id}
+                      className="rounded-lg bg-[#0B1120] border border-slate-800 p-3 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-100 truncate">
+                          Shot {String(sh.shotNumber).padStart(2, '0')}: {sh.title}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {sh.lighting || 'Inherits global lighting language'}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] shrink-0 ${
+                          hasOverrides
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-emerald-500/15 text-emerald-300'
+                        }`}
+                      >
+                        {hasOverrides ? 'Has Override' : 'Inherits Bible'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+        <>
 
         {/* 1. VISUAL RENDER LOOK + VIDEO REFERENCE */}
         <section className="rounded-xl bg-[#111827] border border-slate-800/90 p-5 space-y-4">
@@ -909,6 +1107,8 @@ export function StyleGuideView({
             })}
           </div>
         </section>
+        </>
+        )}
       </div>
     </div>
   );

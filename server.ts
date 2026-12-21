@@ -330,11 +330,87 @@ async function runVideoAnalysis(
   throw lastError ?? new Error('Video analysis service temporarily unavailable.');
 }
 
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, RateBucket>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+    const now = Date.now();
+    const bucket = buckets.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      buckets.set(ip, { count: 1, resetAt: now + windowMs });
+      // Bound map size safely
+      if (buckets.size > 1000) {
+        for (const [k, v] of buckets.entries()) {
+          if (now > v.resetAt) buckets.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    if (bucket.count >= maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: `Too many requests. Please wait ${retryAfterSec}s before trying again.`,
+      });
+      return;
+    }
+    bucket.count += 1;
+    next();
+  };
+}
+
+function sanitizeShortText(input: unknown, maxLen: number): string {
+  if (typeof input !== 'string') return '';
+  // Strip ASCII control chars except newline/tab
+  return input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim().slice(0, maxLen);
+}
+
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '30mb' }));
 
-  app.post('/api/analyze-video', async (req, res) => {
+  // Baseline security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+  });
+
+  // Privacy-aware API request logger (never logs secrets, user prompts, or media payloads)
+  app.use('/api', (req, res, next) => {
+    const started = Date.now();
+    res.on('finish', () => {
+      const ms = Date.now() - started;
+      console.info(`[api] ${req.method} ${req.path} -> ${res.statusCode} (${ms}ms)`);
+    });
+    next();
+  });
+
+  const heavyAiLimiter = createRateLimiter(12, 60_000);
+  const standardAiLimiter = createRateLimiter(45, 60_000);
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      models: {
+        videoAnalysis: ['gemini-3.5-flash-lite', 'gemini-helium'],
+        directorChatAndStory: ['gemini-helium', 'gemini-3.5-flash-lite'],
+        tts: 'gemini-3.8-flash-lite-tts',
+      },
+      directUploadLimitMb: 20,
+    });
+  });
+
+  app.post('/api/analyze-video', heavyAiLimiter, async (req, res) => {
     const rawUrl = typeof req.body?.youtubeUrl === 'string' ? req.body.youtubeUrl : '';
     const folderId =
       typeof req.body?.folderId === 'string' ? req.body.folderId.slice(0, 120) : '';
@@ -387,7 +463,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/analyze-video-file', async (req, res) => {
+  app.post('/api/analyze-video-file', heavyAiLimiter, async (req, res) => {
     const dataBase64 = typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64.trim() : '';
     const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
     const fileName =
@@ -455,10 +531,10 @@ async function startServer() {
     }
   });
 
-  // Cross-Video Bilingual (English / Tamil / Tanglish) AI Director Coach
-  app.post('/api/studio-chat', async (req, res) => {
-    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-    if (!message || message.length > 2000) {
+  // Project-Aware Bilingual (English / Tamil / Tanglish) AI Director Coach
+  app.post('/api/studio-chat', standardAiLimiter, async (req, res) => {
+    const message = sanitizeShortText(req.body?.message, 2000);
+    if (!message) {
       res.status(400).json({ error: 'Enter a question up to 2,000 characters.' });
       return;
     }
@@ -480,36 +556,41 @@ async function startServer() {
 
     const languageRule =
       language === 'ta'
-        ? 'LANGUAGE RULE: Respond naturally in clear, friendly spoken Tamil (தமிழ் script) while keeping standard film technical terms (like Close-Up, 35mm, 2700K, Dolly Push-In, Google Flow Omni) readable alongside their simple Tamil meaning.'
+        ? 'LANGUAGE RULE: Respond naturally in clear, friendly spoken Tamil (தமிழ் script) while keeping standard film technical terms (like Close-Up, 35mm, 2700K, Dolly Push-In, Google Veo, Google Flow) readable alongside their simple Tamil meaning.'
         : language === 'ta-en'
-          ? 'LANGUAGE RULE: Respond in warm conversational Tanglish (natural mix of English + Tamil, e.g., "Indha shot-la 35mm low-angle use pannirukanga...") so a Tamil beginner filmmaker understands instantly.'
-          : 'LANGUAGE RULE: Respond in friendly, plain beginner English.';
+          ? 'LANGUAGE RULE: Respond in warm conversational Tanglish (natural mix of English + Tamil) so a Tamil beginner filmmaker understands instantly.'
+          : 'LANGUAGE RULE: Respond in friendly, plain beginner-to-pro English.';
 
-    const repoOverview = Array.isArray(contextObj.repositoryVideos)
-      ? `Videos in user repository (${contextObj.repositoryVideos.length} total): ${JSON.stringify(contextObj.repositoryVideos).slice(0, 1200)}`
-      : '';
+    const crossVideoMode = Boolean(contextObj.crossVideoComparisonRequested);
+    const matchedHits =
+      Array.isArray(contextObj.matchedShots) && contextObj.matchedShots.length > 0
+        ? `Relevant retrieved shots (${crossVideoMode ? 'cross-video comparison explicitly requested' : 'strictly scoped to active video'}): ${JSON.stringify(contextObj.matchedShots).slice(0, 2400)}`
+        : '';
 
-    const crossVideoHits = Array.isArray(contextObj.matchedShots) && contextObj.matchedShots.length > 0
-      ? `Cross-video matching shots found across the repository for this query: ${JSON.stringify(contextObj.matchedShots).slice(0, 2600)}`
-      : '';
+    const originalProjectCtx =
+      contextObj.activeFilmProject && typeof contextObj.activeFilmProject === 'object'
+        ? `Active Original Film Project (separate from reference video): ${JSON.stringify(contextObj.activeFilmProject).slice(0, 1100)}`
+        : '';
 
     const contextLines = [
-      'You are ShotScript AI Film Director — an expert AI film director, cinematographer, and sound designer coaching a beginner.',
+      'You are ShotScript AI Film Director — an expert AI film director, cinematographer, editor, and sound designer.',
       languageRule,
-      'You have visibility into ALL videos in the user repository (see cross-video matching shots below). When the user asks to find, compare, or suggest shots across multiple uploaded videos, reference the exact video title, Shot number, timecode, camera/lighting technique, and audio/ElevenLabs tip!',
-      'Tailor prompt advice for Google Flow Omni, Seedance 2.5, Muse 2, Happywon, Maggi, Google Veo, Kling, Runway Gen-4, and ElevenLabs audio.',
-      'If the user asks to generate a live image inside chat, politely explain that live runtime image generation requires linking a paid Gemini API key (currently skipped), and offer a ready-to-copy visual image prompt they can paste into their generator OR suggest using the built-in Visual Prompt Builder & 1-Click Keyframe Grabber.',
-      'Keep replies crisp, friendly, practical, and easy to scan (4-7 short lines or bullet points unless asked for deeper detail).',
-      contextObj.videoTitle ? `Active video package: ${String(contextObj.videoTitle).slice(0, 140)}` : '',
-      contextObj.activeView ? `Current studio tab: ${String(contextObj.activeView).slice(0, 40)}` : '',
+      'CONTEXT INTEGRITY RULES:',
+      '1. Clearly distinguish ACTUAL PROJECT / VIDEO FINDINGS (observed/inferred from the provided context) vs GENERAL FILMMAKING KNOWLEDGE.',
+      '2. Respect the selected reference video and active original film project. NEVER mix or invent findings from unselected videos unless cross-video comparison was explicitly requested.',
+      '3. Never fabricate exact camera hardware, physical lens serials, lighting fixture models, LUT filenames, or DAW settings.',
+      '4. Tailor prompt help for Google Veo, Google Flow, Seedance, Kling, Runway, and ElevenLabs audio.',
+      'Keep replies crisp, practical, and easy to scan (4-8 short lines or bullet points unless asked for deeper detail).',
+      contextObj.videoTitle ? `Active Reference Video: ${sanitizeShortText(contextObj.videoTitle, 140)}` : '',
+      contextObj.activeView ? `Current Studio Workspace: ${sanitizeShortText(contextObj.activeView, 60)}` : '',
       contextObj.selectedShot
-        ? `Currently selected shot: ${JSON.stringify(contextObj.selectedShot).slice(0, 950)}`
+        ? `Selected Reference Shot: ${JSON.stringify(contextObj.selectedShot).slice(0, 950)}`
         : '',
       contextObj.styleGuideSummary
-        ? `Style Guide summary: ${String(contextObj.styleGuideSummary).slice(0, 700)}`
+        ? `Active Video Style Summary: ${sanitizeShortText(contextObj.styleGuideSummary, 700)}`
         : '',
-      repoOverview,
-      crossVideoHits,
+      originalProjectCtx,
+      matchedHits,
     ]
       .filter(Boolean)
       .join('\n');
@@ -519,7 +600,7 @@ async function startServer() {
         if (!item || typeof item !== 'object') return '';
         const rec = item as Record<string, unknown>;
         const role = rec.role === 'assistant' ? 'Director' : 'User';
-        return `${role}: ${String(rec.text ?? '').slice(0, 600)}`;
+        return `${role}: ${sanitizeShortText(rec.text, 600)}`;
       })
       .filter(Boolean)
       .join('\n');
@@ -560,8 +641,68 @@ async function startServer() {
     res.status(500).json({ error: errMsg });
   });
 
+  // Original Film Story Development & Screenplay Co-Writer Endpoint
+  app.post('/api/story-assist', standardAiLimiter, async (req, res) => {
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Add it to .env to use AI Story Assist.',
+      });
+      return;
+    }
+
+    const task = sanitizeShortText(req.body?.task, 40) || 'brainstorm';
+    const language =
+      req.body?.language === 'ta' || req.body?.language === 'ta-en' ? req.body.language : 'en';
+    const instruction = sanitizeShortText(req.body?.instruction, 800);
+    const storyContext =
+      req.body?.storyContext && typeof req.body.storyContext === 'object'
+        ? JSON.stringify(req.body.storyContext).slice(0, 2600)
+        : '{}';
+
+    const langDirective =
+      language === 'ta'
+        ? 'Write creative output in natural Tamil (தமிழ்) with clear screenplay formatting.'
+        : language === 'ta-en'
+          ? 'Write creative output blending clear English screenplay action lines with natural Tamil/Tanglish dialogue.'
+          : 'Write in crisp cinematic English screenplay format.';
+
+    const prompt = [
+      'You are an experienced screenwriter and story development collaborator.',
+      langDirective,
+      `Task mode: ${task}`,
+      `Filmmaker instruction: ${instruction || 'Provide fresh, visually concrete suggestions.'}`,
+      `Current story context (JSON): ${storyContext}`,
+      'Deliver concise, practical, shootable cinematic output that keeps the filmmaker in complete creative control.',
+    ].join('\n\n');
+
+    const ai = createGeminiClient();
+    const models = ['gemini-helium', 'gemini-3.5-flash-lite'];
+    let lastError: unknown = null;
+
+    for (const model of models) {
+      try {
+        const interaction = await ai.interactions.create({
+          model,
+          input: prompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        });
+        const suggestion = interaction.output_text?.trim();
+        if (!suggestion) throw new Error('Empty story suggestion.');
+        res.json({ suggestion, model, language });
+        return;
+      } catch (err: unknown) {
+        lastError = err;
+      }
+    }
+
+    res.status(500).json({
+      error: lastError instanceof Error ? lastError.message : 'Story assistant temporarily unavailable.',
+    });
+  });
+
   // Free-tier Gemini 3.8 Flash Lite TTS for English & Tamil Director Voice + Dialogue Samples
-  app.post('/api/tts', async (req, res) => {
+  app.post('/api/tts', standardAiLimiter, async (req, res) => {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     if (!rawText || rawText.length > 900) {
       res.status(400).json({ error: 'Provide text between 1 and 900 characters for voice playback.' });

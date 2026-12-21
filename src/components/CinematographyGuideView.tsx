@@ -13,11 +13,14 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { ShotPackage } from '../types/shotPackage';
+import type { FindingCorrection, VideoAnalysisPackage } from '../types/studioEcosystem';
 import {
   detectVideoCinematography,
   getPackageCoverUrl,
   type DetectedTechnique,
 } from '../utils/shotLogic';
+import { CINEMATOGRAPHY_LEARNING_REFS } from '../data/cinematographyCatalogue';
+import { DimensionUsedInVideoPanel } from './libraries/DimensionUsedInVideoPanel';
 import {
   CINEMA_VISUALS,
   getVisualsByCategory,
@@ -33,6 +36,12 @@ import { VisualCropImage, VisualTile } from './VisualTile';
 
 interface CinematographyGuideViewProps {
   pkg: ShotPackage;
+  allPackages?: ShotPackage[];
+  unifiedAnalysis?: VideoAnalysisPackage;
+  copiedKey?: string | null;
+  onSelectPackage?: (packageId: string) => void;
+  onCopyText?: (key: string, text: string, label: string) => void;
+  onSaveFindingCorrection?: (videoId: string, correction: FindingCorrection) => void;
   onJumpToShot: (shotNumber: number) => void;
 }
 
@@ -47,7 +56,8 @@ type SectionFilter =
   | 'lens'
   | 'cut_type'
   | 'cinema_style'
-  | 'audio_sound';
+  | 'audio_sound'
+  | 'catalogue';
 
 type AudioSubFilter = 'all' | AudioSubcategory;
 
@@ -90,6 +100,12 @@ function resolveVisualForDetected(tech: DetectedTechnique) {
 
 export function CinematographyGuideView({
   pkg,
+  allPackages,
+  unifiedAnalysis,
+  copiedKey,
+  onSelectPackage,
+  onCopyText,
+  onSaveFindingCorrection,
   onJumpToShot,
 }: CinematographyGuideViewProps) {
   const [tab, setTab] = useState<GuideTab>('masterclass');
@@ -97,6 +113,7 @@ export function CinematographyGuideView({
   const [audioSubFilter, setAudioSubFilter] = useState<AudioSubFilter>('all');
   const [playingPreset, setPlayingPreset] = useState<string | null>(null);
   const [coverError, setCoverError] = useState(false);
+  const [highlightedRefId, setHighlightedRefId] = useState<string | null>(null);
 
   const detected = useMemo(() => detectVideoCinematography(pkg), [pkg]);
   const rawCoverUrl = getPackageCoverUrl(pkg);
@@ -135,6 +152,7 @@ export function CinematographyGuideView({
       { id: 'cut_type', label: `6. Editing Cuts (${cuts.length})` },
       { id: 'cinema_style', label: `7. Film Styles (${styles.length})` },
       { id: 'audio_sound', label: `8. Audio & Sound (${audioSounds.length})` },
+      { id: 'catalogue', label: `9. Reference Handbook (${CINEMATOGRAPHY_LEARNING_REFS.length})` },
     ],
     [
       shotSizes.length,
@@ -487,10 +505,98 @@ export function CinematographyGuideView({
                 </div>
               </section>
             )}
+            {/* 9. STRUCTURED GLOBAL LEARNING CATALOGUE — COMPOSITION, FOCUS & GENRES */}
+            {(sectionFilter === 'all' || sectionFilter === 'catalogue') && (
+              <section className="space-y-4 min-w-0 pt-2 border-t border-slate-800/80">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Sparkles className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
+                    <h2 className="text-base font-semibold text-slate-100">
+                      9. Complete Cinematography Reference Catalogue (Composition, Focus &amp; Genres)
+                    </h2>
+                  </div>
+                  <span className="font-mono text-[11px] text-emerald-400">
+                    Global Learning Catalogue · {CINEMATOGRAPHY_LEARNING_REFS.length} structured guides
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {CINEMATOGRAPHY_LEARNING_REFS.map((ref) => (
+                    <article
+                      key={ref.id}
+                      className={`rounded-xl p-4 border space-y-2.5 transition-colors ${
+                        highlightedRefId === ref.id
+                          ? 'bg-[#111827] border-amber-400 ring-1 ring-amber-400/30'
+                          : 'bg-[#111827] border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-mono uppercase text-amber-400">
+                            {ref.category} {ref.code ? `· ${ref.code}` : ''}
+                          </p>
+                          <h3 className="text-sm font-semibold text-slate-100 mt-0.5">{ref.name}</h3>
+                        </div>
+                        {onCopyText && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onCopyText(
+                                `cine-ref-${ref.id}`,
+                                ref.aiRecreationPrompt,
+                                `${ref.name} AI prompt`,
+                              )
+                            }
+                            className="px-2 py-1 rounded bg-[#0B1120] border border-slate-700 hover:border-amber-400 text-[10px] text-slate-200 shrink-0"
+                          >
+                            {copiedKey === `cine-ref-${ref.id}` ? 'Copied' : 'Copy Prompt'}
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{ref.definition}</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded bg-[#0B1120] border border-slate-800/80 p-2">
+                          <span className="font-mono text-[9px] text-emerald-400 block">SIMPLE</span>
+                          <span className="text-slate-300">{ref.simpleExplanation}</span>
+                        </div>
+                        <div className="rounded bg-[#0B1120] border border-slate-800/80 p-2">
+                          <span className="font-mono text-[9px] text-sky-400 block">PROFESSIONAL</span>
+                          <span className="text-slate-400">{ref.professionalExplanation}</span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        <strong className="text-slate-200">When to use: </strong>
+                        {ref.whenToUse} · <strong className="text-rose-300">Avoid: </strong>
+                        {ref.commonMistakes[0]}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         ) : (
-          /* TAB 2: USED IN THIS VIDEO — WITH VISUAL THUMBNAIL ON EVERY TECHNIQUE */
+          /* TAB 2: USED IN THIS VIDEO — UNIFIED VIDEO ANALYSIS + VISUAL THUMBNAIL BREAKDOWN */
           <div className="space-y-6 pt-2 min-w-0">
+            {unifiedAnalysis && allPackages && onSelectPackage && onCopyText && onSaveFindingCorrection && (
+              <DimensionUsedInVideoPanel
+                dimension="cinematography"
+                dimensionLabel="Cinematography"
+                analysis={unifiedAnalysis}
+                allPackages={allPackages}
+                onSelectPackage={onSelectPackage}
+                onJumpToShot={onJumpToShot}
+                onOpenLearningRef={(refId) => {
+                  setHighlightedRefId(refId);
+                  setSectionFilter('catalogue');
+                  setTab('masterclass');
+                }}
+                onCopyText={onCopyText}
+                copiedKey={copiedKey ?? null}
+                onSaveFindingCorrection={onSaveFindingCorrection}
+              />
+            )}
+
             {/* Active Video Visual Case Study Banner */}
             <section className="rounded-xl bg-[#111827] border border-slate-800/90 overflow-hidden grid grid-cols-1 lg:grid-cols-5">
               <div className="lg:col-span-2 bg-[#0B1120] relative min-h-[210px]">

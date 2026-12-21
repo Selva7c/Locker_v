@@ -240,6 +240,82 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isOwner(userId);
       }
+
+      // ===============================================================
+      // ORIGINAL FILM PRODUCTION PROJECTS (DOMAIN 3 — ISOLATED)
+      // ===============================================================
+      match /filmProjects/{projectId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(projectId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'ownerId',
+            'title',
+            'status',
+            'shotCount',
+            'payloadJson',
+            'updatedAt'
+          ])
+          && request.resource.data.id == projectId
+          && request.resource.data.ownerId == userId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 200
+          && request.resource.data.payloadJson is string
+          && request.resource.data.payloadJson.size() >= 2
+          && request.resource.data.payloadJson.size() <= 450000
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
+
+      // ===============================================================
+      // VISUAL REFERENCE & ASSET METADATA (NO LARGE BINARIES IN FIRESTORE)
+      // ===============================================================
+      match /assets/{assetId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(assetId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'ownerId',
+            'name',
+            'type',
+            'payloadJson',
+            'updatedAt'
+          ])
+          && request.resource.data.id == assetId
+          && request.resource.data.ownerId == userId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 240
+          && request.resource.data.payloadJson is string
+          && request.resource.data.payloadJson.size() >= 2
+          && request.resource.data.payloadJson.size() <= 25000
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
+
+      // ===============================================================
+      // PER-VIDEO HUMAN CORRECTIONS & APPROVALS
+      // ===============================================================
+      match /videoCorrections/{packageId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(packageId)
+          && request.resource.data.keys().hasOnly([
+            'packageId',
+            'ownerId',
+            'payloadJson',
+            'updatedAt'
+          ])
+          && request.resource.data.packageId == packageId
+          && request.resource.data.ownerId == userId
+          && request.resource.data.payloadJson is string
+          && request.resource.data.payloadJson.size() <= 120000
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
     }
   }
 }
